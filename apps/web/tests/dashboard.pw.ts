@@ -51,6 +51,42 @@ test('desktop dashboard fits supported viewports and preserves replay when inspe
     await expect(page.getByRole('slider')).toHaveValue('40')
   }
 })
+test('compact panels fit at every phase of the incident, even in wide fonts', async ({
+  page,
+}) => {
+  await page.goto('/?t=8')
+  const range = page.getByRole('slider', { name: 'Simulation time' })
+  for (const wide of [false, true]) {
+    // Verdana and DejaVu share metrics, so this covers Linux and Windows.
+    if (wide)
+      await page.addStyleTag({
+        content:
+          ':root { font-family: Verdana, "DejaVu Sans" !important; --mono: Menlo, "DejaVu Sans Mono" !important }',
+      })
+    for (const [width, height] of [
+      [960, 540],
+      [1024, 640],
+      [1280, 684],
+    ]) {
+      await page.setViewportSize({ width, height })
+      for (const t of [8, 30, 40, 44, 51]) {
+        await range.fill(String(t))
+        await expect(range).toHaveValue(String(t))
+        const overflow = await page.evaluate(() =>
+          Array.from(document.querySelectorAll('.module:not(.slot5)')).flatMap(
+            (el) => [
+              el.scrollHeight - el.clientHeight,
+              el.scrollWidth - el.clientWidth,
+            ],
+          ),
+        )
+        expect
+          .soft(Math.max(...overflow), `${width}×${height} T+${t} wide=${wide}`)
+          .toBeLessThan(3)
+      }
+    }
+  }
+})
 test('dashboard shortcuts, search, preferences and presentation', async ({
   page,
 }) => {
