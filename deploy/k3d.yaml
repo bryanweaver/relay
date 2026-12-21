@@ -1,0 +1,18 @@
+# One Kubernetes node per site: ground, ODC-A and ODC-B.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata: { name: relay }
+servers: 1
+agents: 2
+ports:
+  - port: 127.0.0.1:8080:30080
+    nodeFilters: ['server:0']
+options:
+  k3s:
+    extraArgs:
+      - { arg: '--disable=traefik', nodeFilters: ['server:*'] }
+      - { arg: '--disable=metrics-server', nodeFilters: ['server:*'] }
+    nodeLabels:
+      - { label: relay/site=ground, nodeFilters: ['server:0'] }
+      - { label: relay/site=odc-a, nodeFilters: ['agent:0'] }
+      - { label: relay/site=odc-b, nodeFilters: ['agent:1'] }

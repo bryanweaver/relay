@@ -1,0 +1,138 @@
+# The postgres secret is created by scripts/k3d.sh with a random password.
+apiVersion: v1
+kind: Service
+metadata: { name: postgres }
+spec:
+  clusterIP: None
+  selector: { app: postgres }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: postgres }
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      nodeSelector: { relay/site: ground }
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, fsGroup: 70 }
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          env:
+            - { name: POSTGRES_USER, value: relay }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pg }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: password } }
+          readinessProbe:
+            exec: { command: [pg_isready, -U, relay] }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: gateway }
+spec:
+  type: NodePort
+  selector: { app: gateway }
+  ports: [{ port: 8080, nodePort: 30080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: gateway }
+spec:
+  # Live streams are notified in-process, so run exactly one.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: gateway } }
+  template:
+    metadata:
+      labels: { app: gateway }
+      annotations: { prometheus.io/scrape: 'true', prometheus.io/port: '8080' }
+    spec:
+      nodeSelector: { relay/site: ground }
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: gateway
+          image: relay-services:local
+          imagePullPolicy: Never
+          env:
+            - name: PGPASSWORD
+              valueFrom: { secretKeyRef: { name: postgres, key: password } }
+            - { name: DATABASE_URL, value: 'postgres://relay@postgres/relay' }
+            - { name: UPLINK_URL, value: 'http://link:7203' }
+            - { name: LAB_URL, value: 'http://link:7400' }
+          ports: [{ name: http, containerPort: 8080 }]
+          startupProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 2, failureThreshold: 30 }
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 3 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10 }
+          resources:
+            requests: { cpu: 100m, memory: 96Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: link }
+spec:
+  selector: { app: link }
+  ports:
+    - { name: a-ground, port: 7201 }
+    - { name: b-ground, port: 7202 }
+    - { name: ground-a, port: 7203 }
+    - { name: a-b, port: 7301 }
+    - { name: b-a, port: 7302 }
+    - { name: control, port: 7400 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: link }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: link } }
+  template:
+    metadata: { labels: { app: link } }
+    spec:
+      nodeSelector: { relay/site: ground }
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: link
+          image: relay-services:local
+          imagePullPolicy: Never
+          args: [link.mjs]
+          env:
+            - { name: NODE_A_URL, value: 'http://odc-a:9101' }
+            - { name: NODE_B_URL, value: 'http://odc-b:9101' }
+            - { name: GATEWAY_URL, value: 'http://gateway:8080' }
+          ports: [{ name: control, containerPort: 7400 }]
+          readinessProbe: { httpGet: { path: /healthz, port: control }, periodSeconds: 2 }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { memory: 192Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

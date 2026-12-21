@@ -4,6 +4,8 @@
 
 A browser-based simulation of a compute workload moving between two orbital nodes while ground contact is unavailable. Independent portfolio project with no affiliation to Axiom Space or Kepler. Telemetry, incident timing and transfer sizes are synthetic. Reference orbits use public data.
 
+Behind it is a [real backend](docs/cluster.md): two Rust nodes, a Node gateway and PostgreSQL. Every push starts them on Kubernetes, cuts the ground link, deletes the pod that owns the work and checks that the result is still byte-for-byte correct. **[Watch the latest recorded run](https://bryanweaver.github.io/relay/?view=cluster)**.
+
 ![Operations dashboard with a live globe, compute, connectivity, power and event panels](docs/screenshots/operations.png)
 
 | Ride behind a node and look down its data route | Follow a downlink hop by hop |
@@ -13,6 +15,8 @@ A browser-based simulation of a compute workload moving between two orbital node
 ## Run locally
 
 Use Node 22.16.0 and npm. Run `npm ci`, then `npm run dev` and open the local URL Vite prints. No credentials or service infrastructure required.
+
+To run the backend and control delay, loss, outages and crashes yourself, use `npm run cluster` (Node and Rust), `npm run cluster:docker` or `npm run cluster:k3d`. See [Running the cluster](docs/cluster.md).
 
 Choose **Play incident**. At T+39, check the age of the last report. At T+40, compare the ownership change time with its receipt time. At T+51, inspect the workload receipt. Repeat with the peer unavailable or the artifact corrupted. The SHA-256 check covers a 22-byte local fixture. No satellite, encrypted process migration or actual 48 MB transfer is involved.
 
@@ -28,7 +32,7 @@ Use Display settings to mirror the layout, present or enter full screen. Share c
 
 Run `npm run format:check`, `npm run lint`, `npm test` and `npm run build`. Install Chromium with `npx playwright install chromium` then run `npm run test:e2e`. The browser suite serves the production build locally. Run `npm run preview` for a manual walkthrough.
 
-Pushes to `main` run every check, then publish to GitHub Pages. `npm run build:pages` builds for the `/relay/` path.
+Pushes to `main` run every check, including the Rust, Compose and Kubernetes jobs, then publish to GitHub Pages. `npm run build:pages` builds for the `/relay/` path.
 
 ## Code map
 
@@ -38,8 +42,9 @@ Pushes to `main` run every check, then publish to GitHub Pages. `npm run build:p
 
 ## Engineering notes
 
-The local adapter produces the ground-visible projection of a deterministic recording. React renders that projection. A deferred Three.js scene and SVG fallback share selection state. M2 services and M3 agent features remain proposed.
+The local adapter produces the ground-visible projection of a deterministic recording. React renders that projection. A deferred Three.js scene and SVG fallback share selection state. The [cluster services](docs/cluster.md) are separate from that simulation. M3 agent features remain proposed.
 
+- [Cluster services, conditions and tests](docs/cluster.md)
 - [Public evidence and limits](docs/evidence.md)
 - [Product requirements](docs/spec.md)
 - [Reference fixture and interfaces](docs/contract.md)

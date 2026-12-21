@@ -9,6 +9,16 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: relay
+          POSTGRES_PASSWORD: test-only
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U relay" --health-interval 2s --health-retries 15
+    env:
+      TEST_DATABASE_URL: postgres://relay:test-only@localhost:5432/relay
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,9 +47,77 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report/
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/odc
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+  # The Docker Compose setup, on slow and lossy links.
+  compose:
+    runs-on: ubuntu-latest
+    env:
+      CONDITIONS: degraded
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: docker compose up --build --detach
+      - run: timeout 60 bash -c 'until curl -fs localhost:8080/lab/conditions; do sleep 1; done'
+      - run: npm run incident -- --scenario degraded --reference "docker run --rm relay-odc reference RUN"
+      - if: failure()
+        run: docker compose logs --tail 100
+  # Three Kubernetes nodes: ground, ODC-A and ODC-B. The site replays this run.
+  cluster:
+    runs-on: ubuntu-latest
+    env:
+      K3D: v5.9.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Install k3d
+        run: |
+          release=https://github.com/k3d-io/k3d/releases/download/$K3D
+          curl -fsSL -O "$release/k3d-linux-amd64" -O "$release/checksums.txt"
+          echo "$(awk '/k3d-linux-amd64$/ {print $1}' checksums.txt)  k3d-linux-amd64" | sha256sum --check
+          sudo install k3d-linux-amd64 /usr/local/bin/k3d
+          rm k3d-linux-amd64 checksums.txt
+      - run: scripts/k3d.sh up
+      - name: Cut the ground link, then delete the pod that owns the work
+        run: >
+          npm run incident -- --scenario recovery --out cluster-run.json
+          --reference "docker run --rm relay-odc:local reference RUN"
+          --crash-command "kubectl -n relay delete pod odc-b-0 --force --grace-period=0"
+          --environment "platform=a Kubernetes cluster in GitHub Actions"
+          --environment "commit=$GITHUB_SHA"
+          --environment "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Take the peer link down before power runs low
+        run: >
+          npm run incident -- --scenario peer-down
+          --reference "docker run --rm relay-odc:local reference RUN"
+      - if: failure()
+        run: |
+          kubectl -n relay get pods,events -o wide
+          for app in gateway link odc-a odc-b; do kubectl -n relay logs -l app=$app --tail 40 --prefix; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cluster-run
+          path: cluster-run.json
   deploy:
     if: github.event_name == 'push'
-    needs: [checks, browser]
+    needs: [checks, browser, rust, compose, cluster]
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -54,6 +132,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: cluster-run
+          path: apps/web/public
       - run: npm run build:pages
       - uses: actions/upload-pages-artifact@v3
         with:

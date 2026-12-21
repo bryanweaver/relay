@@ -1,0 +1,13 @@
+# ODC nodes may talk only through the emulated links, never around them.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: odc-links-only }
+spec:
+  podSelector: { matchLabels: { role: odc } }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{ podSelector: { matchLabels: { app: link } } }]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: link } } }]
+    - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]

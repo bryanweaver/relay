@@ -24,6 +24,7 @@ export function route() {
   return {
     view:
       queryView === 'analysis' ||
+      queryView === 'cluster' ||
       queryView === 'fleet' ||
       queryView === 'operations' ||
       queryView === 'workload' ||

@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { Activity, CircleHelp, Link2 } from 'lucide-react'
+import { Activity, CircleHelp, Link2, Server } from 'lucide-react'
 
 export const Evidence = memo(function Evidence({
   embedded = false,
@@ -52,6 +52,22 @@ export const Evidence = memo(function Evidence({
           ownership, continuity, offsets, SHA-256 verification and the peer-down
           branch. Release profiling and independent review are tracked
           separately.
+        </p>
+      </section>
+      <section className="panel evidence">
+        <h2>
+          <Server size={18} /> Cluster test
+        </h2>
+        <p>
+          The Cluster page is separate from the simulation. It shows real
+          services: two Rust nodes with their own disks, a Node gateway,
+          PostgreSQL and a proxy that delays or cuts their network links. An
+          automated test disturbs them and records what happened.
+        </p>
+        <p>
+          The work is an edge filter over generated images, and the result is
+          about 2 MB. Power is modeled. The proxy sits above TCP, so packet loss
+          appears as retransmission delay. Nothing ran in orbit.
         </p>
       </section>
       <section className="panel evidence">

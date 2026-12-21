@@ -235,6 +235,7 @@ test('legacy fleet links open Compute and preserve time across focus, help and a
     'Operations',
     'Workloads',
     'Analysis',
+    'Cluster',
   ])
   await expect(
     page.getByRole('heading', { name: 'Node inspector' }),

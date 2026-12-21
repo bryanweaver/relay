@@ -15,6 +15,8 @@ const preloadChunks: Plugin = {
       return Object.values(bundle ?? {}).flatMap((file) => {
         const style = file.type === 'asset' && file.fileName.endsWith('.css')
         const chunk = file.type === 'chunk' && !file.isEntry
+        // The cluster page loads only when someone opens it.
+        if (/\bCluster-/.test(file.fileName)) return []
         if (!style && !chunk) return []
         return [
           {
@@ -45,4 +47,19 @@ const staticRoutes: Plugin = {
       await copyFile(page, join(dir!, file))
   },
 }
-export default defineConfig({ base, plugins: [preloadChunks, staticRoutes] })
+// GATEWAY=http://127.0.0.1:8080 npm run dev edits the page against a live cluster.
+const gateway = process.env.GATEWAY
+const liveMarker: Plugin = {
+  name: 'relay-live-marker',
+  apply: () => !!gateway,
+  transformIndexHtml: () => [
+    { tag: 'meta', attrs: { name: 'relay-live', content: '1' } },
+  ],
+}
+export default defineConfig({
+  base,
+  plugins: [preloadChunks, staticRoutes, liveMarker],
+  server: gateway
+    ? { proxy: { '/v1': { target: gateway, ws: true }, '/lab': gateway } }
+    : undefined,
+})

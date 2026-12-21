@@ -1,0 +1,63 @@
+# npm run cluster:docker, then open http://localhost:8080/?view=cluster
+# Ports are published on this machine only. There is no authentication.
+x-odc: &odc
+  build: { context: ., target: odc }
+  image: relay-odc
+  restart: always
+  user: '65532:65532'
+  read_only: true
+  cap_drop: [ALL]
+  depends_on:
+    volumes: { condition: service_completed_successfully }
+x-services: &services
+  build: { context: ., target: services }
+  image: relay-services
+  restart: always
+  read_only: true
+  cap_drop: [ALL]
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-only}
+    volumes: [postgres:/var/lib/postgresql/data]
+  gateway:
+    <<: *services
+    ports: ['127.0.0.1:8080:8080']
+    environment:
+      DATABASE_URL: postgres://relay:${POSTGRES_PASSWORD:-local-only}@postgres/relay
+      UPLINK_URL: http://link:7203
+      LAB_URL: http://link:7400
+    depends_on: [postgres]
+  link:
+    <<: *services
+    command: [link.mjs]
+    environment:
+      NODE_A_URL: http://odc-a:9101
+      NODE_B_URL: http://odc-b:9101
+      GATEWAY_URL: http://gateway:8080
+      PROFILE: ${CONDITIONS:-clear}
+  # Named volumes start out owned by root. The nodes do not run as root.
+  volumes:
+    image: busybox:1
+    command: chown 65532:65532 /a /b
+    volumes: [odc-a:/a, odc-b:/b]
+  odc-a:
+    <<: *odc
+    environment: &node
+      NODE_ID: A
+      PEER_URL: http://link:7301
+      GROUND_URL: http://link:7201
+      DATA_DIR: /data
+      LAB: '1'
+    volumes: [odc-a:/data]
+  odc-b:
+    <<: *odc
+    environment:
+      <<: *node
+      NODE_ID: B
+      PEER_URL: http://link:7302
+      GROUND_URL: http://link:7202
+    volumes: [odc-b:/data]
+volumes: { postgres: {}, odc-a: {}, odc-b: {} }

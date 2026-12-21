@@ -1,5 +1,5 @@
 import { Dashboard } from './Dashboard'
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { useReplay } from './useReplay'
 import {
   ArrowRight,
@@ -21,6 +21,8 @@ import { Sparkline, Inspector } from './Compute'
 import { Playback, History } from './Replay'
 import { Summary, Workload, RunForm } from './Workload'
 import { Evidence } from './Evidence'
+
+const Cluster = lazy(() => import('./Cluster'))
 
 export function App({
   hashes,
@@ -57,6 +59,7 @@ export function App({
     ['operations', 'Operations'],
     ['workload', 'Workloads'],
     ['analysis', 'Analysis'],
+    ['cluster', 'Cluster'],
   ]
   const valid = adapter.hasRun(runId)
   const info = useRef<HTMLDialogElement>(null)
@@ -102,11 +105,15 @@ export function App({
           ))}
         </nav>
         <div className="header-right">
-          <span className="header-time">
-            <Clock3 size={15} />
-            {stamp(p.t)}
-          </span>
-          <Status tone="cyan">Simulation</Status>
+          {view !== 'cluster' && (
+            <>
+              <span className="header-time">
+                <Clock3 size={15} />
+                {stamp(p.t)}
+              </span>
+              <Status tone="cyan">Simulation</Status>
+            </>
+          )}
           <ButtonIcon
             label="About this simulation"
             onClick={() => {
@@ -129,6 +136,10 @@ export function App({
             Open run 042 <ArrowRight size={16} />
           </a>
         </main>
+      ) : view === 'cluster' ? (
+        <Suspense fallback={<main className="page" />}>
+          <Cluster />
+        </Suspense>
       ) : view === 'evidence' ? (
         <Evidence />
       ) : view === 'operations' || view === 'fleet' ? (

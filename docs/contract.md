@@ -53,6 +53,8 @@ Kinds and required payloads: run.accepted(requestId), edge.ack(owner,epoch), sam
 
 ## M2 persistence and operations
 
+This section is the original plan. [cluster.md](cluster.md) describes what was built and where it differs.
+
 Express owns public validation and WebSocket fanout. Rust simulator owns two logical executors and a persistent local outbox. Internal POST /edge/v1/runs accepts runId and validated spec idempotently. Internal POST /internal/v1/events accepts one ordered batch of up to 256 events and returns durable event IDs after transaction commit. Retry unacknowledged IDs. Simulate link cuts by withholding orbital batches while ground clock continues. Persist tick, owner epoch, tile IDs and outbox atomically in SQLite on a volume. Restart from last committed tick. No unsafe dual writer failover. Separate ground and edge processes, no direct browser access to worker.
 
 PostgreSQL runs(id PK, request_key UNIQUE, request_hash, spec jsonb, status, cursor bigint, projection jsonb), events(run_id FK, cursor bigint, event_id, observed_at timestamptz, received_at timestamptz, kind, payload jsonb, PK(run_id,cursor), UNIQUE(run_id,event_id)), receipts(run_id PK FK, digest, verified_at, artifact_bytes). Lock run row during append, update projection and cursor together. Capture EXPLAIN ANALYZE for ordered cursor replay on 100k fixture rows. Bound replay pages to 256. Purge demo data after 24 h.

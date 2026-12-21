@@ -10,7 +10,7 @@ export const radius = 6378.137
 export const names = data.map((row) => row.OBJECT_NAME)
 export const station = records.length
 type Point = [number, number, number]
-const ground = direction(houston.lat, houston.lon).map(
+export const ground = direction(houston.lat, houston.lon).map(
   (v) => v * radius,
 ) as Point
 const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
