@@ -1,0 +1,19 @@
+:root {
+  color-scheme: dark;
+  --bg: #07111d;
+  --surface: #101e2d;
+  --line: #23364a;
+  --text: #ecf3fb;
+  --muted: #abc0d2;
+  --cyan: #65d8ff;
+  --mint: #76e3bb;
+  --amber: #ffd083;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    14px/1.45 Inter,
+    ui-sans-serif,
+    system-ui,
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}

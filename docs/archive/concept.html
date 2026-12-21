@@ -1,0 +1,41 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay · Contact replay</title>
+<style>
+body{margin:0 auto;max-width:880px;font:15px/1.5 system-ui;color:var(--foreground,CanvasText)}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}header,footer{padding:14px 0}strong{font-size:18px}small,output{font:12px ui-monospace,monospace;letter-spacing:.06em}section{background:#091928;color:#edf7ff;border-radius:var(--radius,16px);padding:20px;overflow:hidden}section small,svg{color:#96b4ca}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-.04em;margin:6px 0}svg{width:100%;display:block}article{padding:16px 0;border-bottom:1px solid var(--border,#8999a455)}p{margin:6px 0}button{font:inherit;font-weight:600;border:1px solid #8094a877;background:transparent;color:inherit;padding:10px 15px;border-radius:9px;cursor:pointer}#next{background:#a4f2d3;color:#092d28}button:disabled{opacity:.45}#link{color:#96f5ce}progress{width:100%;accent-color:#79edcb}b{font-weight:600}
+</style>
+<header><strong>◒ &nbsp;Relay</strong><small>SIMULATION / RUN 042</small></header>
+<section><div class="row"><small>EDGE 01 &nbsp; / &nbsp; ORBITAL COMPUTE</small><output id="time"></output></div>
+<h1>Cloud screening</h1><div id="link"></div>
+<svg viewBox="0 0 640 164" role="img" aria-label="Schematic orbit with a gap between two ground contacts">
+<defs><radialGradient id="sea" cy="0%" r="48%"><stop stop-color="#28658b"/><stop offset="1" stop-color="#091928"/></radialGradient></defs>
+<circle cx="320" cy="982" r="882" fill="url(#sea)" stroke="#71c9ff"/>
+<path d="M0 98Q320 -42 640 98" stroke="#7792ac" stroke-dasharray="4 5" fill="none"/>
+<path d="M0 98Q80 63 160 45.5 M480 45.5Q560 63 640 98" fill="none" stroke="#89edcc" stroke-width="3"/>
+<g fill="currentColor" font-family="monospace" font-size="17" text-anchor="middle"><text x="87" y="109">CONTACT A</text><text x="320" y="77">LINK GAP</text><text x="553" y="109">CONTACT B</text></g>
+<g id="node"><circle r="17" fill="#ffffff22"/><circle r="7" fill="white"/></g></svg>
+<div class="row"><small>LAST REPORTED PROGRESS</small><output id="value"></output></div><progress id="bar" max="100" aria-label="Last reported progress"></progress>
+</section>
+<article aria-live="polite"><div class="row"><strong id="status"></strong><small id="step"></small></div><p id="detail"></p></article>
+<article><div class="row"><b>Contact B · estimated capacity</b><output>240 MB</output></div><p>8 MB/s × 30 seconds. The full 2,400 MB capture would take 5 minutes.</p><div id="budget"></div></article>
+<footer><button id="back">Back</button><button id="next"></button></footer>
+<script>
+const states=[
+[100,0,40,'Connected','Screening in orbit','The node accepted 120 tiles. Only cloud-free tiles will be returned.','Lose contact'],
+[310,20,40,'Disconnected · last report 20 s ago','Current progress unknown','The last report confirmed 48 of 120 tiles. Wait for a fresh report before retrying.','Restore contact'],
+[490,60,100,'Connected','Result buffered','The node reports it finished during the outage. The 48 MB result fits this contact.','Interrupt transfer'],
+[535,62,100,'Disconnected · transfer paused','16 MB acknowledged','The receiver retained the first 16 MB. Resume from that offset within contact B.','Resume transfer'],
+[589,69,100,'Connected','Delivery verified','The simulated receiver confirmed 48 MB and a matching digest. Screening reduced downlink volume by 98%.','Replay']
+]
+let i=0
+const el=id=>document.getElementById(id)
+function draw(){
+const [x,t,v,l,s,d,n]=states[i]
+el('node').setAttribute('transform','translate('+x+' '+(28+70*((x-320)/320)**2)+')')
+for(const [k,a] of Object.entries({time:'T + '+t+' s',link:l,status:s,detail:d,next:n,value:v+'%',step:(i+1)+' / 5',budget:i<2?'Result size pending':'48 MB selected · 192 MB initial margin'}))el(k).textContent=a
+el('bar').value=v
+el('link').style.color=i%2?'#ffca82':'#96f5ce'
+el('back').disabled=!i
+}
+el('back').onclick=()=>{i--;draw()}
+el('next').onclick=()=>{i=(i+1)%states.length;draw()}
+draw()
+</script></html>

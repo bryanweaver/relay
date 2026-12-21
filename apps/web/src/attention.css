@@ -1,0 +1,109 @@
+.attention,
+.attention-trigger,
+#operator-attention header,
+#operator-attention article > div,
+#operator-attention button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.attention-trigger,
+#operator-attention button {
+  border: 1px solid var(--line);
+  background: #122537;
+  color: var(--text);
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+.attention [data-level='Critical'],
+#operator-attention [data-level='Critical'] {
+  --level: #ff8990;
+}
+.attention [data-level='Warning'],
+#operator-attention [data-level='Warning'] {
+  --level: var(--amber);
+}
+.attention [data-level='Watch'],
+#operator-attention [data-level='Watch'] {
+  --level: #c3b2ff;
+}
+.attention-trigger[data-level] {
+  color: var(--level);
+  border-color: currentColor;
+}
+#operator-attention {
+  position: fixed;
+  inset: 96px 14px auto auto;
+  margin: 0;
+  background: #0c1928;
+  border: 1px solid #35506a;
+  color: var(--text);
+  padding: 0;
+  width: min(440px, calc(100vw - 28px));
+  max-height: calc(100dvh - 112px);
+  overflow: auto;
+  border-radius: 12px;
+  box-shadow: 0 14px 70px #0009;
+  font: 14px/1.5 system-ui;
+}
+#operator-attention header {
+  position: sticky;
+  top: 0;
+  background: #102437;
+  justify-content: space-between;
+  padding: 14px 18px;
+}
+#operator-attention h2 {
+  font-size: 17px;
+}
+#operator-attention small,
+#operator-attention p:first-of-type,
+#operator-attention footer {
+  color: var(--muted);
+}
+#operator-attention article,
+#operator-attention footer,
+#operator-attention .quiet {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+}
+#operator-attention h3 {
+  font-size: 14px;
+}
+#operator-attention article span {
+  font: 600 11px var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--level, var(--cyan));
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 3px 5px;
+}
+#operator-attention article p {
+  margin: 8px 0;
+}
+#operator-attention article button {
+  color: var(--cyan);
+  padding: 8px 10px;
+}
+#operator-attention footer {
+  font: 12px var(--mono);
+  margin: 0;
+}
+@media (max-width: 1250px) {
+  .console .signal:has(.attention) time {
+    display: none;
+  }
+  .console .signal:has(.attention) {
+    gap: 8px;
+  }
+}
+@media (max-width: 959px) {
+  .attention {
+    flex-wrap: wrap;
+  }
+  .console .signal:has(.attention) {
+    flex-wrap: wrap;
+  }
+}
