@@ -30,10 +30,17 @@ export function createLink(targetUrl: string, state: () => LinkState) {
     let free = 0 // when the transmitter finishes its current data
     let last = 0 // when the previous write arrives, to preserve order
     let queued = 0
-    const at = (time: number, run: () => void) =>
+    // Timers round to whole milliseconds, so two due together can fire out of
+    // order. Whichever fires, run the queue in order up to its own step.
+    const queue: (() => void)[] = []
+    const at = (time: number, run: () => void) => {
+      queue.push(run)
       setTimeout(() => {
-        if (!connection.dead && !to.destroyed) run()
+        const due = queue.indexOf(run) + 1
+        for (const step of queue.splice(0, due))
+          if (!connection.dead && !to.destroyed) step()
       }, time - Date.now())
+    }
     from.on('data', (chunk) => {
       if (connection.dead) return
       const link = state()
