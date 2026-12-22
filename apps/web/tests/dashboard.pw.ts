@@ -22,7 +22,7 @@ test('desktop dashboard fits supported viewports and preserves replay when inspe
     const dims = await page.evaluate(() => [
       document.documentElement.scrollWidth,
       document.documentElement.scrollHeight,
-      ...Array.from(document.querySelectorAll('.module:not(.slot5)')).map(
+      ...Array.from(document.querySelectorAll('.module:not(.slot4)')).map(
         (el) => el.scrollHeight - el.clientHeight,
       ),
     ])
@@ -38,7 +38,6 @@ test('desktop dashboard fits supported viewports and preserves replay when inspe
     'Compute',
     'Orbital network',
     'Connectivity',
-    'Power',
     'Workload',
     'Events',
   ]) {
@@ -47,7 +46,7 @@ test('desktop dashboard fits supported viewports and preserves replay when inspe
       .click()
     await expect(page.locator('.module:visible')).toHaveCount(1)
     await page.keyboard.press('Escape')
-    await expect(page.locator('.module:visible')).toHaveCount(6)
+    await expect(page.locator('.module:visible')).toHaveCount(5)
     await expect(page.getByRole('slider')).toHaveValue('40')
   }
 })
@@ -73,7 +72,7 @@ test('compact panels fit at every phase of the incident, even in wide fonts', as
         await range.fill(String(t))
         await expect(range).toHaveValue(String(t))
         const overflow = await page.evaluate(() =>
-          Array.from(document.querySelectorAll('.module:not(.slot5)')).flatMap(
+          Array.from(document.querySelectorAll('.module:not(.slot4)')).flatMap(
             (el) => [
               el.scrollHeight - el.clientHeight,
               el.scrollWidth - el.clientWidth,
@@ -95,7 +94,7 @@ test('dashboard shortcuts, search, preferences and presentation', async ({
   await page.getByRole('button', { name: 'Swap side panels' }).click()
   await page.reload()
   await expect(page.locator('.console')).toHaveClass(/flipped/)
-  await page.keyboard.press('6')
+  await page.keyboard.press('5')
   await page.getByRole('searchbox').fill('checkpoint staged')
   await expect(page.locator('.event-list details')).toHaveCount(1)
   await page.keyboard.press('Escape')
@@ -105,15 +104,14 @@ test('dashboard shortcuts, search, preferences and presentation', async ({
     page.getByRole('button', { name: 'Exit presentation' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Exit presentation' }).click()
-  await expect(page.locator('.module:visible')).toHaveCount(6)
+  await expect(page.locator('.module:visible')).toHaveCount(5)
   await page.getByRole('button', { name: 'Expand Compute' }).click()
   await expect(
     page.getByRole('heading', { name: 'Node inspector' }),
   ).toBeVisible()
-  await page.getByRole('link', { name: 'Analysis' }).click()
-  await expect(
-    page.getByRole('heading', { name: 'Incident analysis' }),
-  ).toBeVisible()
+  await page.getByRole('link', { name: 'Cluster' }).click()
+  await page.getByRole('link', { name: 'Operations' }).click()
+  await expect(page.locator('.module:visible')).toHaveCount(5)
 })
 
 test('instruments hold during an outage and reconcile on receipt', async ({
@@ -122,18 +120,21 @@ test('instruments hold during an outage and reconcile on receipt', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.setViewportSize({ width: 1280, height: 684 })
   await page.goto('/?t=39')
-  const dial = page.locator('.power-dial')
+  const power = page.locator('.node-stack .gauge b').nth(1)
   const route = page.locator('.relay-path')
-  await expect(dial).toHaveAccessibleName(/31%, 27 seconds old/)
+  await expect(power).toHaveText('31%')
+  await expect(page.locator('.slot0 h2')).toContainText('Last known')
   await expect(route).toHaveAccessibleName(/Predicted peer route/)
   await expect(page.locator('.node-lamp[data-mode="active"]')).toHaveCount(0)
   await page.getByRole('slider').press('ArrowRight')
-  await expect(dial).toHaveAccessibleName(/12%, current/)
+  await expect(power).toHaveText('12%')
+  await expect(page.locator('.slot0 h2')).not.toContainText('Last known')
   await expect(route).toHaveAccessibleName(
     'Available peer route AETHER-3 to AETHER-4 to AETHER-10 to AETHER-11',
   )
-  await page.locator('.node-stack button').last().click()
-  await expect(dial).toHaveAccessibleName(/65%, current/)
+  const nodeB = page.locator('.node-stack button').last()
+  await nodeB.click()
+  await expect(nodeB).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Expand Connectivity' }).click()
   await expect(page.locator('.link-details li')).toHaveCount(4)
   await page.keyboard.press('Escape')
@@ -143,9 +144,9 @@ test('instruments hold during an outage and reconcile on receipt', async ({
   for (const height of [616, 685, 731, 801]) {
     await page.setViewportSize({ width: 1120, height })
     const overflow = await page
-      .locator('.slot2,.slot3')
+      .locator('.slot0,.slot2,.slot3')
       .evaluateAll((els) => els.map((el) => el.scrollHeight - el.clientHeight))
-    expect.soft(overflow, String(height)).toEqual([0, 0])
+    expect.soft(overflow, String(height)).toEqual([0, 0, 0])
   }
 })
 
@@ -175,9 +176,6 @@ test('operator instruments expose history only after receipt', async ({
   await expect(page.locator('.telemetry-strip')).toContainText('-8 pp')
   await page.screenshot({ path: info.outputPath('compute.png') })
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Expand Power' }).click()
-  await page.screenshot({ path: info.outputPath('power.png') })
-  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: /48 MB left/ }).click()
   await page.locator('.link-details li button').nth(1).click()
   await expect(page.locator('.node-probe b')).toHaveText('AETHER-4')
@@ -193,7 +191,7 @@ test('operator instruments expose history only after receipt', async ({
   ).toBe(0)
   await page.goto('/?t=51&scenario=corrupt')
   await page.getByRole('button', { name: /Block release/ }).click()
-  await expect(page.locator('.slot4')).toBeVisible()
+  await expect(page.locator('.slot3')).toBeVisible()
 })
 
 test('attention ranks evidence and opens the affected node without changing time', async ({
@@ -204,9 +202,9 @@ test('attention ranks evidence and opens the affected node without changing time
   const trigger = page.getByRole('button', { name: /Operator attention/ })
   const list = page.locator('#operator-attention')
   await trigger.click()
-  await expect(list).toContainText('around T+18')
-  await list.getByRole('button', { name: 'Inspect Power' }).click()
-  await expect(page.locator('.maximized h3').first()).toHaveText('ODC-A')
+  await expect(list).toContainText('around T+00:18')
+  await list.getByRole('button', { name: 'Inspect Compute' }).click()
+  await expect(page.locator('.maximized .inspector h3')).toHaveText('ODC-A')
   await expect(
     page.getByRole('slider', { name: 'Simulation time' }),
   ).toHaveValue('8')
@@ -227,14 +225,12 @@ test('attention ranks evidence and opens the affected node without changing time
   expect(await list.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
 })
 
-test('legacy fleet links open Compute and preserve time across focus, help and analysis', async ({
+test('links to retired pages open the matching panel at the same time', async ({
   page,
 }) => {
   await page.goto('/?view=fleet&t=40&node=B')
   await expect(page.getByRole('navigation').getByRole('link')).toHaveText([
     'Operations',
-    'Workloads',
-    'Analysis',
     'Cluster',
   ])
   await expect(
@@ -252,7 +248,13 @@ test('legacy fleet links open Compute and preserve time across focus, help and a
   await expect(
     page.getByRole('button', { name: 'Restore Orbital network' }),
   ).toBeVisible()
-  await page.getByRole('link', { name: 'Analysis' }).click()
+  await page.goto('/runs/042?view=workload&t=40')
+  await expect(
+    page.getByRole('heading', { name: 'Artifact delivery' }),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'Operations' }).click()
+  await expect(page.locator('.module:visible')).toHaveCount(5)
+  await page.goto('/?view=analysis&t=40')
   await page.getByRole('searchbox').fill('checkpoint staged')
   await expect(page.locator('.event-list details')).toHaveCount(1)
   await expect(page.getByRole('slider')).toHaveValue('40')

@@ -138,16 +138,16 @@ test('wheel zoom and panel expansion preserve the active globe', async ({
   await page.mouse.wheel(0, -110)
   await expect.poll(distance).toBeGreaterThan(initial + 0.005)
   const zoomed = await distance()
-  const height = (await stage.boundingBox())!.height
+  const width = (await stage.boundingBox())!.width
   await page.getByRole('button', { name: 'Expand Orbital network' }).click()
   await expect
-    .poll(() => stage.evaluate((el) => el.clientHeight))
-    .toBeGreaterThan(height)
+    .poll(() => stage.evaluate((el) => el.clientWidth))
+    .toBeGreaterThan(width)
   await expect.poll(distance).toBeCloseTo(zoomed, 2)
   await page.keyboard.press('Escape')
   await expect
-    .poll(async () => (await stage.boundingBox())!.height)
-    .toBeCloseTo(height, 0)
+    .poll(async () => (await stage.boundingBox())!.width)
+    .toBeCloseTo(width, 0)
   expect(await canvas.evaluate((el, old) => el === old, original)).toBe(true)
   await stage.hover()
   await page.mouse.wheel(0, 110)
@@ -175,7 +175,7 @@ test('node focus stays in context and slides open the selected telemetry', async
   await stage.getByRole('button', { name: 'ODC-B', exact: true }).click()
   const peek = page.getByRole('complementary', { name: 'Selected node' })
   await expect(peek).toContainText('Last known')
-  await expect(page.locator('.module:visible')).toHaveCount(6)
+  await expect(page.locator('.module:visible')).toHaveCount(5)
   await expect
     .poll(() =>
       stage.evaluate((el) => {
@@ -292,7 +292,7 @@ test('dots move only while recorded data moves', async ({ page }) => {
     return (await total()) - before
   }
   expect(await step()).toBeGreaterThan(4)
-  await expect(flow).toContainText('Checkpoint to ODC-B · occurred T+19')
+  await expect(flow).toContainText('Checkpoint to ODC-B · occurred T+00:19')
   expect(await step()).toBeGreaterThan(4)
   await expect(flow).toContainText('Downlink · 8 / 48 MB')
   // The first hop, then the whole route once delivered.
@@ -313,4 +313,36 @@ test('dots move only while recorded data moves', async ({ page }) => {
   // Contact drops: the scene updates once and nothing keeps moving.
   expect(await step()).toBeLessThan(4)
   await expect(flow).toHaveText('Downlink paused · 16 / 48 MB')
+})
+
+test('a relay opens from the globe and leads to the craft it can see', async ({
+  page,
+}, info) => {
+  await page.goto('/?t=8')
+  const stage = page.locator('.scene-stage[data-phase=ready]')
+  await stage.waitFor()
+  const layer = stage.locator('.globe-label')
+  await stage.getByRole('button', { name: 'Inspect relay R4' }).click()
+  await expect(layer).toHaveAttribute('data-view', 'focus')
+  const peek = page.getByRole('complementary', { name: 'Selected node' })
+  await expect(peek).toContainText('Relay · AETHER-4')
+  await expect(peek).toContainText('On route, idle')
+  await expect(peek).toContainText('km/s')
+  await expect(peek.getByRole('button', { name: 'Details' })).toHaveCount(0)
+  await page.waitForTimeout(1500)
+  await stage.screenshot({ path: info.outputPath('relay.png') })
+
+  // The card follows the data, and claims nothing during the outage.
+  const range = page.getByRole('slider', { name: 'Simulation time' })
+  await range.fill('42')
+  await expect(peek).toContainText('Downlink')
+  await range.fill('30')
+  await expect(peek).toContainText('Unknown')
+
+  await peek.getByRole('button', { name: 'R10' }).click()
+  await expect(peek.locator('strong')).toHaveText('R10')
+  await page.locator('.node-stack button').first().click()
+  await expect(peek.locator('strong')).toHaveText('ODC-A')
+  await peek.getByRole('button', { name: 'Dismiss node summary' }).click()
+  await expect(layer).toHaveAttribute('data-view', 'orbit')
 })

@@ -137,9 +137,9 @@ export const Playback = memo(function Playback({
             />
           </div>
           <div className="track-labels">
-            <span>T+00</span>
+            <span>{stamp(0)}</span>
             <strong>{stamp(p.t)}</strong>
-            <span>T+55</span>
+            <span>{stamp(55)}</span>
           </div>
         </div>
       </div>
@@ -170,7 +170,7 @@ export const History = memo(function History({
       <div className="section-head">
         <div>
           <Activity size={17} />
-          <h2>Observed events</h2>
+          <h2>Events</h2>
           <span className="micro duration">{filtered.length} RECORDS</span>
         </div>
         {p.truth && (

@@ -24,7 +24,7 @@ Public research reviewed 18 December 2026. These are design hypotheses for an in
 
 The summary points to one relevant panel. Verification failure outranks connectivity. Missing reports suppress claims about current ownership. The geometry diagram uses predicted distances and vacuum light time, independent of measured network latency.
 
-Time margin = remaining window seconds minus ceiling of remaining bytes divided by the assumed 8 MB/s. At T+40, 30 seconds remain and transfer needs 6 seconds, leaving 24 seconds. At T+43, 32 MB remain and 27 seconds are left, giving 23 seconds only if service resumes immediately. This optimistic bound omits retries and verification. A positive margin does not guarantee delivery. The threshold of zero is a feasibility boundary. No invented safety buffer is applied.
+Time margin = remaining window seconds minus ceiling of remaining bytes divided by the assumed 8 MB/s. At T+00:40, 30 seconds remain and transfer needs 6 seconds, leaving 24 seconds. At T+00:43, 32 MB remain and 27 seconds are left, giving 23 seconds only if service resumes immediately. This optimistic bound omits retries and verification. A positive margin does not guarantee delivery. The threshold of zero is a feasibility boundary. No invented safety buffer is applied.
 
 ## Next evidence to collect
 
@@ -32,7 +32,7 @@ Time margin = remaining window seconds minus ceiling of remaining bytes divided 
 2. Collect acknowledged byte deltas and queue depth. Estimate effective throughput over connected time. Detect a stalled transfer only with outstanding bytes and service expected. Ask operators what delay warrants escalation.
 3. Obtain resource limits, thermal derating policy, battery reserve and workload deadlines. Estimate time to a limit and compare with measured checkpoint duration. Never translate the demo's headroom percentage into remaining battery life.
 4. Measure verified deliveries by deadline divided by all due runs, including unresolved overdue runs. Track p50/p95 delivery time and longest interruption with denominators and dates. Duplicate receipts count once. A single replay cannot establish reliability.
-5. Validate with a payload operator and a customer. Pause at T+39, T+43 and a corrupt T+51. Ask what can be trusted, what action is justified and which evidence changed that decision. Record task time and unsafe release or duplicate retry attempts.
+5. Validate with a payload operator and a customer. Pause at T+00:39, T+00:43 and a corrupt T+00:51. Ask what can be trusted, what action is justified and which evidence changed that decision. Record task time and unsafe release or duplicate retry attempts.
 
 ## Attention list implementation
 

@@ -31,10 +31,10 @@ export const Evidence = memo(function Evidence({
           Kepler.
         </p>
         <p>
-          Ground loses contact at T+13 and receives the delayed orbital backlog
-          at T+40. The resumed transfer uses a cumulative offset. A SHA-256
-          comparison verifies the compact JSON fixture locally. The 48 MB
-          downlink is modeled.
+          Ground loses contact at T+00:13 and receives the delayed orbital
+          backlog at T+00:40. The resumed transfer uses a cumulative offset. A
+          SHA-256 comparison verifies the compact JSON fixture locally. The 48
+          MB downlink is modeled.
         </p>
       </section>
       <section className="panel evidence">

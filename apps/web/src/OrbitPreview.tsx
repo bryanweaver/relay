@@ -65,7 +65,13 @@ export const OrbitPreview = memo(function OrbitPreview({
         const { x, y, hidden } = nodes[i]
         return { x: w / 2 + (x * h) / 1000, y: h / 2 + (y * h) / 1000, hidden }
       }
-      layoutLabels(el, w, h, px(0), px(1), px(nodes.length - 1))
+      layoutLabels(
+        el,
+        w,
+        h,
+        records.map((_, i) => px(i)),
+        px(nodes.length - 1),
+      )
     }
     place()
     const observer = new ResizeObserver(place)

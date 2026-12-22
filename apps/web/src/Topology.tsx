@@ -57,7 +57,8 @@ export type SceneProps = {
   tracker: RefObject<HTMLOListElement | null>
   sun: [number, number, number]
   selected: NodeId
-  select: (id: NodeId) => void
+  /** Spacecraft the camera flies to: an ODC or a relay. */
+  target: number
   ground: boolean
   peer: boolean | null
   action: CameraAction
@@ -70,12 +71,7 @@ const nodeName = (i: number) =>
     : i === 1
       ? 'ODC-B'
       : (names[i]?.replace('AETHER-', 'R') ?? 'Ground')
-const localTime = new Intl.DateTimeFormat(undefined, {
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  timeZoneName: 'short',
-})
+const letter = (i: number): NodeId => (i ? 'B' : 'A')
 const stars = Array.from({ length: 95 }, (_, i) => ({
   x: (i * 113.71) % 800,
   y: (i * 87.29) % 420,
@@ -112,12 +108,13 @@ class SceneBoundary extends Component<
 function Diagram({
   sun,
   selected,
-  select,
+  target,
+  inspect,
   ground,
   peer,
   net,
   down,
-}: SceneProps) {
+}: SceneProps & { inspect: (craft: number) => void }) {
   const order = [0, 3, 6, 8, 1, 9, 4, 7, 5, 2]
   const coords = names.map((_, i) => {
     const angle = Math.PI * (1.15 + order.indexOf(i) / 5)
@@ -156,9 +153,7 @@ function Diagram({
             cx={coords[i][0]}
             cy={coords[i][1]}
             r={i < 2 ? 9 : 6}
-            className={
-              i === (selected === 'A' ? 0 : 1) ? 'active-marker' : 'idle-marker'
-            }
+            className={i === target ? 'active-marker' : 'idle-marker'}
           >
             <title>{name}</title>
           </circle>
@@ -168,17 +163,34 @@ function Diagram({
       <button
         className="diagram-node node-a"
         aria-pressed={selected === 'A'}
-        onClick={() => select('A')}
+        onClick={() => inspect(0)}
       >
         <Satellite size={15} /> ODC-A
       </button>
       <button
         className="diagram-node node-b"
         aria-pressed={selected === 'B'}
-        onClick={() => select('B')}
+        onClick={() => inspect(1)}
       >
         <Satellite size={15} /> ODC-B
       </button>
+      {names.map(
+        (name, i) =>
+          i > 1 && (
+            <button
+              key={name}
+              className="craft-hit"
+              data-name={nodeName(i)}
+              aria-label={'Inspect relay ' + nodeName(i)}
+              style={{
+                left: coords[i][0] / 8 + '%',
+                top: coords[i][1] / 4 + '%',
+                translate: '-50% -50%',
+              }}
+              onClick={() => inspect(i)}
+            />
+          ),
+      )}
       <span
         className="diagram-node gateway"
         title="Simulated gateway near Johnson Space Center, Houston, Texas"
@@ -192,6 +204,8 @@ export function Topology({
   p,
   selected,
   select,
+  focus,
+  setFocus,
   action,
   setAction,
   pace,
@@ -200,22 +214,22 @@ export function Topology({
   p: Projection
   selected: NodeId
   select: (id: NodeId) => void
+  /** Spacecraft with an open card, or null. */
+  focus: number | null
+  setFocus: (craft: number | null) => void
   action: CameraAction
   setAction: (kind: CameraAction['kind']) => void
 }) {
-  const [peek, setPeek] = useState<NodeId | null>(null)
   const [details, setDetails] = useState(false)
   const [closing, setClosing] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
-  const inspect = (id: NodeId) => {
-    select(id)
-    setPeek(id)
+  const target = focus ?? (selected === 'A' ? 0 : 1)
+  const relay = focus !== null && focus > 1
+  const inspect = (craft: number) => {
+    if (craft < 2) select(letter(craft))
+    setFocus(craft)
     setAction('focus')
   }
-  useEffect(() => {
-    // An open summary follows the selection, as the focused camera does.
-    if (peek && peek !== selected) setPeek(selected)
-  }, [peek, selected])
   useEffect(() => {
     if (details) {
       setClosing(false)
@@ -297,13 +311,12 @@ export function Topology({
   )
   const wait = next ? Math.ceil((next - time) / 1000) : 0
   const routeText = net.peer.map((i) => names[i]).join(' → ')
-  const other = selected === 'A' ? 'B' : 'A'
   const travel = useMemo(
-    () => (peek ? motion(selected === 'A' ? 0 : 1, net.time) : null),
-    [peek, selected, net.time],
+    () => (focus === null ? null : motion(focus, net.time)),
+    [focus, net.time],
   )
   const dismiss = () => {
-    setPeek(null)
+    setFocus(null)
     setAction('back')
   }
   const minute = Math.floor(now / 60000)
@@ -320,9 +333,36 @@ export function Topology({
     [flow, net],
   )
   const hops = useMemo(
-    () => (flow ? flowPath : net.peer).filter((i) => i > 1 && i < names.length),
-    [flow, flowPath, net],
+    () =>
+      [
+        ...new Set([
+          ...(flow ? flowPath : net.peer),
+          ...(relay ? [focus] : []),
+        ]),
+      ].filter((i) => i > 1 && i < names.length),
+    [flow, flowPath, net, relay, focus],
   )
+  // Only what ground reports support. A relay sends no telemetry of its own.
+  const carrying = (craft: number) => {
+    if (current) return 'Not tracked live'
+    if (!p.ground) return 'Unknown'
+    if (flow && flowPath.includes(craft))
+      return flow.kind === 'downlink' ? 'Downlink' : 'Checkpoint'
+    return net.peer.includes(craft) || down.includes(craft)
+      ? 'On route, idle'
+      : 'Idle'
+  }
+  // An ODC lists its route to the other ODC, a relay everything in its sight.
+  const neighbors =
+    focus === null
+      ? []
+      : relay
+        ? net.edges[focus]
+        : !net.peer.length
+          ? [1 - focus]
+          : focus === 0
+            ? net.peer.slice(1)
+            : net.peer.slice(0, -1).reverse()
   const tracker = useRef<HTMLOListElement>(null)
   const megabytes = p.bytes / 1e6 + ' / ' + outputBytes / 1e6 + ' MB'
   const flowText = flow
@@ -342,7 +382,7 @@ export function Topology({
     tracker,
     sun: solar.vector,
     selected,
-    select,
+    target,
     ground: connected,
     peer,
     action,
@@ -360,29 +400,32 @@ export function Topology({
           <Box size={16} />
           <h2 id="scene-title">Orbital topology</h2>
         </div>
-        <time
-          className="solar-time"
-          dateTime={new Date(now).toISOString()}
-          title={
-            'Live local time · Sun overhead at ' +
-            solar.lat.toFixed(1) +
-            '° latitude, ' +
-            solar.lon.toFixed(1) +
-            '° longitude'
-          }
-        >
-          {localTime.format(now)}
-        </time>
-        <button
-          className="micro orbit-mode"
-          disabled={archived}
-          aria-label="Use current orbital geometry"
-          aria-pressed={current}
-          onClick={() => setLive(!current)}
-          title="Toggle between the recorded Houston pass and current line-of-sight estimates. The incident always uses the recorded pass."
-        >
-          {current ? 'Now' : 'Replay'} · 4× alt
-        </button>
+        {current && (
+          <time
+            className="solar-time"
+            dateTime={new Date(net.time).toISOString()}
+          >
+            {new Date(net.time).toISOString().slice(11, 19)} UTC
+          </time>
+        )}
+        {archived ? (
+          <span
+            className="micro orbit-scale"
+            title="Altitude is drawn at four times its true height. Sunlight follows the current time."
+          >
+            4× alt
+          </span>
+        ) : (
+          <button
+            className="micro orbit-mode"
+            aria-label="Use current orbital geometry"
+            aria-pressed={current}
+            onClick={() => setLive(!current)}
+            title="Toggle between the recorded Houston pass and current line-of-sight estimates. The incident always uses the recorded pass. Altitude is drawn at four times its true height. Sunlight follows the current time."
+          >
+            {current ? 'Now' : 'Replay'} · 4× alt
+          </button>
+        )}
       </div>
       {starfield}
       <aside className="orbit-details">
@@ -412,7 +455,7 @@ export function Topology({
                 title={'Inspect ODC-' + id}
                 aria-label={'ODC-' + id}
                 aria-pressed={props.selected === id}
-                onClick={() => inspect(id)}
+                onClick={() => inspect(id === 'A' ? 0 : 1)}
               >
                 <Satellite size={15} /> ODC-{id}
               </button>
@@ -423,13 +466,14 @@ export function Topology({
             >
               <RadioTower size={15} /> Ground
             </span>
-            {(['A', 'B'] as const).map((id) => (
+            {names.map((name, i) => (
               <button
-                key={'dot' + id}
-                className="orbit-hit"
-                tabIndex={-1}
-                aria-label={'Inspect ODC-' + id}
-                onClick={() => inspect(id)}
+                key={name}
+                className={i < 2 ? 'orbit-hit' : 'craft-hit'}
+                tabIndex={i < 2 ? -1 : undefined}
+                data-name={nodeName(i)}
+                aria-label={'Inspect ' + (i < 2 ? '' : 'relay ') + nodeName(i)}
+                onClick={() => inspect(i)}
               />
             ))}
             {hops.map((i) => (
@@ -460,10 +504,10 @@ export function Topology({
             </Suspense>
           </SceneBoundary>
         ) : (
-          <Diagram {...props} select={inspect} />
+          <Diagram {...props} inspect={inspect} />
         )}
       </div>
-      {peek === selected && (
+      {focus !== null && (
         <aside
           className="node-peek"
           aria-label="Selected node"
@@ -474,36 +518,54 @@ export function Topology({
           }}
         >
           <div>
-            <strong>ODC-{selected}</strong>
-            <span className={p.age ? 'amber' : 'mint'}>
-              {p.age
-                ? 'Last known · ' + p.age + 's ago'
-                : p.owner === selected
-                  ? 'Owner'
-                  : 'Standby'}
-            </span>
+            <strong>{nodeName(focus)}</strong>
+            {relay ? (
+              <span>Relay · {names[focus]}</span>
+            ) : (
+              <span className={p.age ? 'amber' : 'mint'}>
+                {p.age
+                  ? 'Last known · ' + p.age + 's ago'
+                  : p.owner === selected
+                    ? 'Owner'
+                    : 'Standby'}
+              </span>
+            )}
             <button aria-label="Dismiss node summary" onClick={dismiss}>
               <X size={14} />
             </button>
           </div>
-          <div>
-            <span>
-              Power{' '}
-              <b className={sample.power < 20 ? 'amber' : ''}>
-                {sample.power}%
-              </b>
-            </span>
-            <span>
-              Free <b>{sample.freeMB / 1000} GB</b>
-            </span>
-            <button
-              className="node-more"
-              aria-haspopup="dialog"
-              onClick={() => setDetails(true)}
-            >
-              Details <ArrowRight size={13} />
-            </button>
-          </div>
+          {relay ? (
+            <div>
+              <span>
+                Data <b>{carrying(focus)}</b>
+              </span>
+              <span>
+                Ground{' '}
+                <b>
+                  {net.contacts.includes(focus) ? 'In view' : 'Not in view'}
+                </b>
+              </span>
+            </div>
+          ) : (
+            <div>
+              <span>
+                Power{' '}
+                <b className={sample.power < 20 ? 'amber' : ''}>
+                  {sample.power}%
+                </b>
+              </span>
+              <span>
+                Free <b>{sample.freeMB / 1000} GB</b>
+              </span>
+              <button
+                className="node-more"
+                aria-haspopup="dialog"
+                onClick={() => setDetails(true)}
+              >
+                Details <ArrowRight size={13} />
+              </button>
+            </div>
+          )}
           {travel && (
             <div className="node-motion">
               <span title="Ground-track heading and orbital speed from SGP4">
@@ -515,21 +577,20 @@ export function Topology({
                 <b>{travel.compass}</b> {travel.speed.toFixed(2)} km/s ·{' '}
                 {Math.round(travel.altitude)} km
               </span>
-              <button
-                title={'Ride the orbit to ODC-' + other}
-                onClick={() => inspect(other)}
-              >
-                {(() => {
-                  const hops = net.peer
-                    .slice(1, -1)
-                    .map((i) => names[i].replace('AETHER-', 'R'))
-                  if (selected === 'B') hops.reverse()
-                  return hops.map((hop) => hop + ' › ').join('')
-                })()}
-                ODC-{other}
-              </button>
             </div>
           )}
+          <div className="node-links">
+            <span>{relay ? 'Sees' : 'Route'}</span>
+            {neighbors.map((i) => (
+              <button
+                key={i}
+                title={'Ride the orbit to ' + nodeName(i)}
+                onClick={() => inspect(i)}
+              >
+                {nodeName(i)}
+              </button>
+            ))}
+          </div>
         </aside>
       )}
       <dialog
@@ -655,7 +716,7 @@ export function Topology({
             aria-label="Reset view"
             title="Reset view"
             onClick={() => {
-              setPeek(null)
+              setFocus(null)
               setAction('reset')
             }}
           >

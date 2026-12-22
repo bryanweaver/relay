@@ -10,95 +10,6 @@ import {
 } from '../../../packages/domain/replay'
 import './instruments.css'
 
-function point(value: number, r: number) {
-  const angle = Math.PI * (0.8 + (1.4 * value) / 100)
-  return [65 + r * Math.cos(angle), 63 + r * Math.sin(angle)]
-}
-const ticks = Array.from({ length: 51 }, (_, i) => {
-  const [x1, y1] = point(i * 2, i % 5 ? 55 : 49)
-  const [x2, y2] = point(i * 2, 60)
-  return (
-    <line
-      key={i}
-      x1={x1}
-      y1={y1}
-      x2={x2}
-      y2={y2}
-      stroke={i <= 10 ? 'var(--amber)' : i % 5 ? '#56718a' : '#c7e1ef'}
-      strokeWidth={i % 5 ? 1 : 2}
-    />
-  )
-})
-const arc =
-  'M' + point(0, 44).join(' ') + ' A44 44 0 1 1 ' + point(100, 44).join(' ')
-export function PowerDial({ power, age }: { power: number; age: number }) {
-  const [x, y] = point(power, 44)
-  return (
-    <figure
-      className="power-dial"
-      data-stale={!!age}
-      aria-label={
-        'Power headroom ' +
-        power +
-        '%, ' +
-        (age ? age + ' seconds old' : 'current') +
-        ', migration threshold 20%'
-      }
-    >
-      <svg viewBox="0 0 130 108" aria-hidden="true">
-        {ticks}
-        <g className="dial-numbers">
-          {[0, 20, 40, 60, 80, 100].map((v) => {
-            const [a, b] = point(v, 69)
-            return (
-              <text
-                key={v}
-                x={a}
-                y={b}
-                textAnchor="middle"
-                dominantBaseline="middle"
-                fill={v === 20 ? 'var(--amber)' : 'var(--muted)'}
-                fontSize={7}
-              >
-                {v}
-              </text>
-            )
-          })}
-        </g>
-        <path d={arc} stroke="#233c50" strokeWidth="7" fill="none" />
-        <path
-          d={arc}
-          stroke={power < 20 ? 'var(--amber)' : 'currentColor'}
-          strokeWidth="7"
-          fill="none"
-          pathLength="100"
-          strokeDasharray={power + ' 100'}
-        />
-        <circle cx={x} cy={y} r="4" fill="white" stroke="#122635" />
-        <text
-          x="65"
-          y="72"
-          textAnchor="middle"
-          fill="currentColor"
-          fontSize="26"
-          fontWeight="700"
-        >
-          {power}%
-        </text>
-        <text
-          x="65"
-          y="98"
-          textAnchor="middle"
-          fontSize="12"
-          fill="var(--muted)"
-        >
-          PWR
-        </text>
-      </svg>
-    </figure>
-  )
-}
-
 export function RelayPath({ p, route }: { p: Projection; route: number[] }) {
   const known = p.peer === true && route.length > 1
   const label =
@@ -364,15 +275,7 @@ function Trace({
   )
 }
 
-export function Telemetry({
-  p,
-  node,
-  powerOnly = false,
-}: {
-  p: Projection
-  node: string
-  powerOnly?: boolean
-}) {
+export function Telemetry({ p, node }: { p: Projection; node: string }) {
   const [pin, setPin] = useState<number | null>(null)
   const cursor = pin === null || pin > p.t ? p.t : pin
   const sample = p.history[cursor].nodes?.find((n) => n.node === node)
@@ -406,9 +309,7 @@ export function Telemetry({
       </div>
       <div className="rack-plate">
         <Trace p={p} field="power" cursor={cursor} node={node} />
-        {!powerOnly && (
-          <Trace p={p} field="freeMB" cursor={cursor} node={node} />
-        )}
+        <Trace p={p} field="freeMB" cursor={cursor} node={node} />
         <div className="inspect-scale">
           <input
             type="range"

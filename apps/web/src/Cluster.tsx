@@ -22,9 +22,11 @@ import {
   loadRecording,
   startRun,
 } from './clusterClient'
+import { stamp } from '../../../packages/contracts'
 import './cluster.css'
 
 const seconds = (ms: number) => `${Math.max(0, Math.round(ms / 1000))} s`
+const mark = (ms: number) => stamp(Math.max(0, Math.round(ms / 1000)))
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(2)
 
 type Shown = {
@@ -179,13 +181,13 @@ function Run({ events, links, actions, start, end, at, receipt }: Shown) {
           <ol>
             {log.map((row) => (
               <li key={row.key} className={row.test ? 'test' : ''}>
-                <time>{seconds(row.time - start)}</time>
+                <time>{mark(row.time - start)}</time>
                 <span>
                   {row.text}
                   {row.test && <small>Test action</small>}
                   {row.time - row.observed > 2000 && (
                     <small>
-                      Happened at {seconds(row.observed - start)}, reported{' '}
+                      Happened at {mark(row.observed - start)}, reported{' '}
                       {seconds(row.time - row.observed)} later
                     </small>
                   )}
@@ -300,7 +302,7 @@ function Recorded() {
           }}
         />
         <output>
-          {seconds(elapsed)} / {seconds(length)}
+          {mark(elapsed)} / {mark(length)}
         </output>
         <select
           aria-label="Playback speed"

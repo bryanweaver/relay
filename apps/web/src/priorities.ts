@@ -12,7 +12,7 @@ export type Finding = {
   label: string
   evidence: string
   action: string
-  panel: 0 | 2 | 3 | 4 | 5
+  panel: 0 | 2 | 3 | 4
   node?: NodeId
 }
 
@@ -39,7 +39,7 @@ export function assess(p: Projection): Finding[] {
       action: failed
         ? 'Keep the result quarantined. Review the transfer before requesting a fresh copy.'
         : 'Check the browser’s verification support before releasing the result.',
-      panel: 4,
+      panel: 3,
     })
   }
   if (
@@ -96,7 +96,7 @@ export function assess(p: Projection): Finding[] {
           level: 'Warning',
           label: 'Owner power below limit',
           node: p.owner,
-          panel: 3,
+          panel: 0,
           evidence: `ODC-${p.owner} has ${owner.power}% headroom against the 20% trigger.`,
           action: 'Check whether a peer can take the remaining work.',
         })
@@ -106,7 +106,7 @@ export function assess(p: Projection): Finding[] {
           level: 'Watch',
           label: `Power risk in ~${crossing} s`,
           node: p.owner,
-          panel: 3,
+          panel: 0,
           evidence: `ODC-${p.owner} has ${owner.power}% headroom. Five reports show a decline of ${(-slope).toFixed(1)} percentage points/s. If sustained, headroom falls below 20% around ${stamp(p.t + crossing)}.`,
           action:
             'Check peer availability and scratch space before the threshold is reached.',
@@ -132,7 +132,7 @@ export function assess(p: Projection): Finding[] {
       evidence: `Observed ${stamp(deferred.observed)}, received ${stamp(deferred.received)}. ${deferred.detail}`,
       action:
         'Review continuity before scheduling the next run. This event describes the earlier outage.',
-      panel: 5,
+      panel: 4,
     })
   if (p.ground)
     for (const n of p.nodes) {
@@ -142,7 +142,7 @@ export function assess(p: Projection): Finding[] {
           level: 'Watch',
           label: 'ODC-' + n.node + ' · low reserve',
           node: n.node,
-          panel: 3,
+          panel: 0,
           evidence: `${n.power}% headroom at ${last}. ${p.completed === 120 ? 'Screening is complete.' : 'This node is on standby.'}`,
           action:
             'Check power recovery before assigning new work to this node.',
@@ -161,7 +161,7 @@ export function assess(p: Projection): Finding[] {
       evidence:
         'The fixture digest matched. The elapsed time runs from ground acceptance to verification.',
       action: 'Review or download the verification receipt.',
-      panel: 4,
+      panel: 3,
     })
   } else if (p.verification === 'pending')
     add({
@@ -170,7 +170,7 @@ export function assess(p: Projection): Finding[] {
       label: 'Checking integrity',
       evidence: 'All modeled bytes have arrived.',
       action: 'Wait for verification before using the result.',
-      panel: 4,
+      panel: 3,
     })
   else if (p.ground && p.completed === 120 && left > 0 && slack > 0)
     add({

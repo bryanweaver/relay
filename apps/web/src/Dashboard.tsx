@@ -11,7 +11,6 @@ import {
   Maximize2,
   Minimize2,
   Radio,
-  Zap,
   Layers3,
   Satellite,
   MonitorPlay,
@@ -26,24 +25,16 @@ import { replayNetwork } from '../../../packages/domain/network'
 import { stamp, type NodeId } from '../../../packages/contracts'
 import type { Projection } from '../../../packages/domain/replay'
 import './dashboard.css'
-import { PowerDial, RelayPath, LinkDetails, Telemetry } from './Instruments'
+import { Sparkline } from './Compute'
+import { RelayPath, LinkDetails, Telemetry } from './Instruments'
 
 const panels = [
   'Compute',
   'Orbital network',
   'Connectivity',
-  'Power',
   'Workload',
   'Events',
 ]
-function Time() {
-  const [now, set] = useState(new Date())
-  useEffect(() => {
-    const timer = setInterval(() => set(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-  return <time>{now.toISOString().slice(11, 19)} UTC</time>
-}
 function Meter({
   label,
   value,
@@ -72,9 +63,8 @@ export function Dashboard({
   node,
   select,
   globe,
-  initialCompute,
+  startPanel,
   inspector,
-  chart,
   history,
   playback,
   workload,
@@ -87,9 +77,9 @@ export function Dashboard({
   node: NodeId
   select: (id: NodeId) => void
   globe: ReactNode
-  initialCompute: boolean
+  /** Panel to open first, or -1 for the overview. */
+  startPanel: number
   inspector: (openGlobe: () => void) => ReactNode
-  chart: ReactNode
   history: (filter: string) => ReactNode
   playback: ReactNode
   workload: ReactNode
@@ -99,10 +89,15 @@ export function Dashboard({
   toggle: () => void
 }) {
   const [full, setFull] = useState(() =>
-    initialCompute
-      ? 0
-      : panels.indexOf(location.hash.slice(1).replaceAll('%20', ' ')),
+    startPanel < 0
+      ? panels.indexOf(location.hash.slice(1).replaceAll('%20', ' '))
+      : startPanel,
   )
+  const [started, setStarted] = useState(startPanel)
+  if (started !== startPanel) {
+    setStarted(startPanel)
+    setFull(startPanel)
+  }
   const [show, setShow] = useState(false)
   const [flip, setFlip] = useState(
     () => localStorage.getItem('relay-layout') === 'flip',
@@ -113,7 +108,6 @@ export function Dashboard({
   const [filter, setFilter] = useState('')
   const net = replayNetwork(p.t)
 
-  const sample = p.nodes.find((n) => n.node === node)!
   const status =
     p.verification === 'failed'
       ? 'Integrity failure'
@@ -181,7 +175,7 @@ export function Dashboard({
         (e.target as HTMLElement)?.closest('input,select,textarea')
       )
         return
-      if (/^[1-6]$/.test(e.key)) {
+      if (/^[1-5]$/.test(e.key)) {
         setShow(false)
         expand(Number(e.key) - 1)
       }
@@ -252,7 +246,7 @@ export function Dashboard({
         : p.t >= 40 && p.t < 43
           ? p.scenario === 'peer-down'
             ? 'Handoff deferred · ODC-A retained ownership'
-            : 'Reports restored · ODC-B took over at T+20'
+            : 'Reports restored · ODC-B took over at ' + stamp(20)
           : p.events.at(-1)?.title
 
   const reduced = p.completed === 120
@@ -291,7 +285,6 @@ export function Dashboard({
               if (full !== item.panel) expand(item.panel)
             }}
           />
-          <Time />
         </div>
         <div className="options">
           {shareState && <output>{shareState}</output>}
@@ -409,6 +402,7 @@ export function Dashboard({
                     text={n.power + '%'}
                     low={n.power < 20}
                   />
+                  <Sparkline p={p} node={n.node} compact />
                 </button>
               ))}
             </div>
@@ -450,45 +444,10 @@ export function Dashboard({
           3,
           <>
             <h2>
-              <Zap size={16} />
-              Power
-            </h2>
-            <div className="power-body">
-              <div className="dial-row">
-                <PowerDial power={sample.power} age={p.age} />
-                <div className="dial-caption">
-                  <h3>ODC-{node}</h3>
-                  <span>Headroom</span>
-                  <small
-                    className={p.age || sample.power < 20 ? 'amber' : 'muted'}
-                  >
-                    {p.age
-                      ? 'Held · ' + p.age + 's'
-                      : sample.power < 20
-                        ? 'Below 20%'
-                        : 'Limit 20%'}
-                  </small>
-                </div>
-              </div>
-              {full === 3 ? <Telemetry p={p} node={node} powerOnly /> : chart}
-              {full === 3 && (
-                <p>
-                  Headroom below 20% triggers a migration request. Blank
-                  intervals indicate missing reports. Last observed at{' '}
-                  {stamp(p.last)}.
-                </p>
-              )}
-            </div>
-          </>,
-        )}
-        {panel(
-          4,
-          <>
-            <h2>
               <Layers3 size={16} />
               Workload <small>RUN {p.id}</small>
             </h2>
-            {full === 4 ? (
+            {full === 3 ? (
               workload
             ) : (
               <div className="job">
@@ -519,9 +478,9 @@ export function Dashboard({
           </>,
         )}
         {panel(
-          5,
+          4,
           <>
-            {full === 5 && (
+            {full === 4 && (
               <input
                 className="search-events"
                 type="search"
@@ -531,7 +490,7 @@ export function Dashboard({
                 onChange={(e) => setFilter(e.target.value)}
               />
             )}
-            <div className="log-shell">{history(full === 5 ? filter : '')}</div>
+            <div className="log-shell">{history(full === 4 ? filter : '')}</div>
           </>,
         )}
       </div>

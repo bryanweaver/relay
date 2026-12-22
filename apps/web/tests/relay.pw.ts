@@ -70,10 +70,11 @@ test('R4 digest-gated receipt and R7 deferred handoff', async ({ page }) => {
   ).toHaveCount(0)
   await page.getByLabel('Scenario').selectOption('peer-down')
   await expect(
-    page.getByText('Handoff deferred', { exact: true }),
-  ).toBeVisible()
-  await expect(
     page.getByRole('button', { name: 'Download synthetic receipt' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Restore Workload' }).click()
+  await expect(
+    page.getByText('Handoff deferred', { exact: true }),
   ).toBeVisible()
 })
 test('R9 reference view is keyboard accessible with 360 px fallback layout', async ({
@@ -88,8 +89,8 @@ test('R9 reference view is keyboard accessible with 360 px fallback layout', asy
   )
   await page.getByRole('button', { name: 'ODC-B', exact: true }).click()
   await expect(
-    page.getByRole('heading', { name: 'ODC-B', exact: true }),
-  ).toBeVisible()
+    page.getByRole('complementary', { name: 'Selected node' }),
+  ).toContainText('ODC-B')
   await page.getByRole('button', { name: 'Play incident' }).press('Enter')
   await expect(
     page.getByRole('slider', { name: 'Simulation time' }),
@@ -148,39 +149,35 @@ test('Both satellite callouts stay selectable through rotation and zoom', async 
   expect(docked).toBe(true)
 })
 
-test('Houston local clock and day/night globe stay independent of replay', async ({
-  browser,
+test('one mission clock follows the replay, not the viewer', async ({
+  page,
 }) => {
-  const page = await browser.newPage({
-    timezoneId: 'America/Chicago',
-    locale: 'en-US',
-    viewport: { width: 1440, height: 900 },
-  })
   await page.clock.setFixedTime(new Date('2026-06-21T18:00:00Z'))
   await page.goto('/?t=39')
-  await expect(page.locator('.solar-time')).toContainText('01:00:00 PM')
-  await expect(page.locator('.globe-label .gateway')).toContainText('Ground')
-  const scene = page.locator('.scene')
-  await scene.screenshot({ path: '/tmp/relay-day.png' })
-  await page.clock.setFixedTime(new Date('2026-06-22T06:00:00Z'))
-  await expect(page.locator('.solar-time')).toContainText('01:00:00 AM')
-  await expect(page.getByRole('slider')).toHaveValue('39')
-  await scene.screenshot({ path: '/tmp/relay-night.png' })
-  await page.close()
+  const clock = page.locator('.header-time')
+  await expect(clock).toHaveText('2026-12-16 11:49:39 UTC')
+  await page.getByRole('slider').press('ArrowRight')
+  await expect(clock).toHaveText('2026-12-16 11:49:40 UTC')
+  // Current geometry is only offered while the orbit data is fresh.
+  await expect(page.locator('.orbit-mode')).toHaveCount(0)
+  await expect(page.locator('.solar-time')).toHaveCount(0)
 })
 test('network view distinguishes replay routes from current Houston coverage', async ({
   page,
-}) => {
+}, info) => {
   await page.clock.setFixedTime(new Date('2026-12-16T06:00:00Z'))
   await page.goto('/?t=8')
   await expect(page.locator('.globe-label .gateway')).toBeVisible()
   await expect(page.locator('.scene-legend')).toContainText('3 hops')
-  await page.locator('.scene').screenshot({ path: '/tmp/relay-route.png' })
+  await page
+    .locator('.scene')
+    .screenshot({ path: info.outputPath('route.png') })
   const mode = page.getByRole('button', {
     name: 'Use current orbital geometry',
   })
   await mode.click()
   await expect(page.locator('.scene-legend')).toContainText('Contact ~')
+  await expect(page.locator('.solar-time')).toHaveText('06:00:00 UTC')
   await mode.click()
   await expect(page.locator('.scene-legend')).toContainText('Ground link')
 })

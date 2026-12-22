@@ -40,8 +40,7 @@
 .node-lamp[data-mode='stale'] {
   background: var(--amber);
 }
-.relay-path,
-.power-dial {
+.relay-path {
   margin: 0;
 }
 .relay-path figcaption {
@@ -101,48 +100,7 @@
   box-shadow: inset 0 0 0 1px #0d1c2b;
   background: currentColor;
 }
-.power-body .dial-row:first-child {
-  justify-content: space-evenly;
-}
-.power-dial {
-  color: var(--cyan);
-  font-family: var(--mono);
-}
-.power-dial[data-stale='true'] {
-  color: var(--muted);
-}
-.power-dial svg {
-  display: block;
-  height: clamp(78px, 11vh, 150px);
-  width: auto;
-}
-.dial-caption {
-  display: grid;
-  gap: 3px;
-  font-size: 12px;
-}
-.dial-caption small {
-  font-family: var(--mono);
-}
-.maximized .power-dial svg {
-  height: clamp(140px, 28vh, 330px);
-}
-.maximized .dial-caption {
-  font-size: 16px;
-}
-.maximized .dial-caption h3 {
-  font-size: 24px;
-}
 @media (min-width: 960px) and (min-height: 540px) {
-  .console .module:not(.maximized) .power-body .chart-title {
-    display: none;
-  }
-  .console .module:not(.maximized) .power-body .chart svg {
-    height: clamp(23px, 4.2vh, 64px);
-  }
-  .console .module:not(.maximized) .power-body .chart {
-    padding: 3px 6px;
-  }
   .console .module:not(.maximized) .readouts > div {
     border: 0;
     padding: 0;
@@ -152,9 +110,6 @@
   }
 }
 @media (min-width: 960px) and (min-height: 540px) and (max-height: 684px) {
-  .module:not(.maximized) .power-dial svg {
-    height: clamp(66px, 12vh, 80px);
-  }
   .module:not(.maximized) .relay-path ol {
     margin-top: 3px;
   }
@@ -166,31 +121,11 @@
   }
 }
 @media (min-width: 960px) and (min-height: 540px) and (max-height: 615px) {
-  .module:not(.maximized) .power-body .chart,
   .module:not(.maximized) .readouts > div:last-child {
     display: none;
   }
 }
 @media (max-width: 600px) {
-  .maximized .power-dial svg {
-    height: 112px;
-  }
-}
-.dial-numbers {
-  display: none;
-}
-.maximized .dial-numbers {
-  display: block;
-}
-.maximized .power-dial svg {
-  overflow: visible;
-  margin: 18px;
-}
-.console .maximized .power-body {
-  max-width: 1060px;
-}
-.console .maximized .power-dial svg {
-  height: clamp(110px, 19vh, 220px);
 }
 .compute-detail {
   display: grid;
@@ -483,9 +418,6 @@
   .inspect-scale span:nth-last-child(2) {
     display: none;
   }
-  .console .maximized .power-dial svg {
-    height: 95px;
-  }
 }
 .decision {
   background: #102637;
@@ -551,12 +483,5 @@
   }
   .maximized .node-stack button {
     padding: 9px;
-  }
-  .console .maximized .power-body {
-    gap: 6px;
-    padding: 6px 14px;
-  }
-  .console .maximized .power-dial svg {
-    height: 15vh;
   }
 }

@@ -45,7 +45,7 @@
 .cluster-bar output {
   font: 13px var(--mono);
   color: var(--muted);
-  min-width: 11ch;
+  min-width: 17ch;
   text-align: right;
 }
 .cluster-bar select {
@@ -222,7 +222,7 @@
 }
 .cluster-log li {
   display: grid;
-  grid-template-columns: 52px 1fr;
+  grid-template-columns: 66px 1fr;
   padding: 7px 0;
   border-top: 1px solid var(--line);
 }

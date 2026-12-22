@@ -4,47 +4,21 @@ import {
   Check,
   FileCheck2,
   Layers3,
+  Plus,
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { scenarioNames, type Scenario } from '../../../packages/contracts'
+import {
+  scenarioNames,
+  stamp,
+  type Scenario,
+} from '../../../packages/contracts'
 import { type Projection } from '../../../packages/domain/replay'
 import { ButtonIcon, Status } from './Controls'
 
 const mb = (n: number) => n / 1e6
 const compact = (n: number | null) => (n === null ? 'Unknown' : `${mb(n)} MB`)
-export function Summary({
-  icon,
-  label,
-  value,
-  detail,
-  tone,
-  progress,
-}: {
-  icon: React.ReactNode
-  label: string
-  value: React.ReactNode
-  detail: string
-  tone?: string
-  progress?: number
-}) {
-  return (
-    <section className="summary panel">
-      <div className="summary-label">
-        {icon}
-        {label}
-      </div>
-      <strong className={tone ?? ''}>{value}</strong>
-      <span>{detail}</span>
-      {progress !== undefined && (
-        <div className="progress-line" aria-hidden="true">
-          <i style={{ width: `${progress * 100}%` }} />
-        </div>
-      )}
-    </section>
-  )
-}
-export function Workload({ p }: { p: Projection }) {
+export function Workload({ p, newRun }: { p: Projection; newRun: () => void }) {
   const label = {
     waiting: p.bytes ? 'Transfer in progress' : 'Awaiting artifact',
     pending: 'Verification pending',
@@ -73,6 +47,9 @@ export function Workload({ p }: { p: Projection }) {
             <Layers3 size={17} />
             <h2>Screening workload</h2>
           </div>
+          <button className="secondary" onClick={newRun}>
+            <Plus size={16} /> New run
+          </button>
         </div>
         <div className="work-content">
           <h3>Screening v1</h3>
@@ -136,7 +113,7 @@ export function Workload({ p }: { p: Projection }) {
               <dt>Window closes</dt>
               <dd>
                 {p.t >= 40
-                  ? `T+70 · ${p.contact.seconds} s available`
+                  ? `${stamp(70)} · ${p.contact.seconds} s available`
                   : 'Unknown'}
               </dd>
             </div>

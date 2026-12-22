@@ -1,28 +1,26 @@
 import { Dashboard } from './Dashboard'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { useReplay } from './useReplay'
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CircleHelp,
-  Clock3,
-  Layers3,
-  Link2,
-  Orbit,
-  Radio,
-  Satellite,
-  X,
-} from 'lucide-react'
-import { stamp } from '../../../packages/contracts'
+import { ArrowRight, CircleHelp, Clock3, Orbit, X } from 'lucide-react'
+import type { NodeId } from '../../../packages/contracts'
+import { pass } from '../../../packages/domain/network'
 import { integrity } from '../../../packages/domain/replay'
 import { Topology, type CameraAction } from './Topology'
 import { ButtonIcon, Status } from './Controls'
-import { Sparkline, Inspector } from './Compute'
+import { Inspector } from './Compute'
 import { Playback, History } from './Replay'
-import { Summary, Workload, RunForm } from './Workload'
+import { Workload, RunForm } from './Workload'
 import { Evidence } from './Evidence'
 
 const Cluster = lazy(() => import('./Cluster'))
+
+// Older links to separate pages open the matching panel instead.
+const startPanel: Record<string, number> = {
+  operations: -1,
+  fleet: 0,
+  workload: 3,
+  analysis: 4,
+}
 
 export function App({
   hashes,
@@ -48,7 +46,6 @@ export function App({
     href,
   } = useReplay(hashes)
   const [newRun, setNewRun] = useState(false)
-  const [filter, setFilter] = useState('')
   const [action, setCamera] = useState<CameraAction>({
     kind: 'reset',
     nonce: 0,
@@ -57,10 +54,15 @@ export function App({
     setCamera((a) => ({ kind, nonce: a.nonce + 1 }))
   const anchors = [
     ['operations', 'Operations'],
-    ['workload', 'Workloads'],
-    ['analysis', 'Analysis'],
     ['cluster', 'Cluster'],
   ]
+  // The spacecraft the globe camera follows, or null for the whole orbit.
+  const [focus, setFocus] = useState<number | null>(null)
+  const pick = (id: NodeId) => {
+    select(id)
+    if (focus !== null) setFocus(id === 'A' ? 0 : 1)
+  }
+  const at = new Date(pass + p.t * 1000).toISOString()
   const valid = adapter.hasRun(runId)
   const info = useRef<HTMLDialogElement>(null)
   const playback = (
@@ -73,7 +75,6 @@ export function App({
       setScenario={setScenario}
     />
   )
-  const historyPanel = <History p={p} truth={truth} setTruth={setTruth} />
   return (
     <>
       <header className="topbar">
@@ -94,7 +95,7 @@ export function App({
               key={value}
               href={href(value)}
               aria-current={
-                (view === 'fleet' ? 'operations' : view) === value
+                view === value || (value === 'operations' && view in startPanel)
                   ? 'page'
                   : undefined
               }
@@ -107,10 +108,14 @@ export function App({
         <div className="header-right">
           {view !== 'cluster' && (
             <>
-              <span className="header-time">
+              <time
+                className="header-time"
+                dateTime={at}
+                title="Mission time of the recorded pass, in UTC"
+              >
                 <Clock3 size={15} />
-                {stamp(p.t)}
-              </span>
+                <span>{at.slice(0, 10)}</span> {at.slice(11, 19)} UTC
+              </time>
               <Status tone="cyan">Simulation</Status>
             </>
           )}
@@ -142,18 +147,19 @@ export function App({
         </Suspense>
       ) : view === 'evidence' ? (
         <Evidence />
-      ) : view === 'operations' || view === 'fleet' ? (
+      ) : (
         <Dashboard
-          key={view}
-          initialCompute={view === 'fleet'}
+          startPanel={startPanel[view] ?? -1}
           p={p}
           node={node}
-          select={select}
+          select={pick}
           globe={
             <Topology
               p={p}
               selected={node}
               select={select}
+              focus={focus}
+              setFocus={setFocus}
               action={action}
               setAction={setAction}
               pace={clock.playing ? 1000 / clock.speed : null}
@@ -164,17 +170,17 @@ export function App({
               p={p}
               node={node}
               focus={() => {
+                setFocus(node === 'A' ? 0 : 1)
                 setAction('focus')
                 openGlobe()
               }}
             />
           )}
-          chart={<Sparkline p={p} node={node} />}
           history={(filter) => (
             <History p={p} truth={truth} setTruth={setTruth} filter={filter} />
           )}
           playback={playback}
-          workload={<Workload p={p} />}
+          workload={<Workload p={p} newRun={() => setNewRun(true)} />}
           share={share}
           shareState={shareState}
           playing={clock.playing}
@@ -183,117 +189,6 @@ export function App({
             clock.setPlaying(!clock.playing)
           }}
         />
-      ) : view === 'analysis' ? (
-        <main className="page">
-          <div className="page-heading">
-            <h1>Incident analysis</h1>
-            <input
-              type="search"
-              aria-label="Filter incident events"
-              placeholder="Filter events"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-          </div>
-          {playback}
-          <History p={p} truth={truth} setTruth={setTruth} filter={filter} />
-        </main>
-      ) : (
-        <main className="page">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">
-                <span />
-                CUSTOMER DELIVERY
-                <span className="breadcrumb-divider">/</span> RUN {p.id}
-              </p>
-              <h1>Workload {p.id}</h1>
-              <p className="subtitle">
-                Screening v1 · Onboard imagery to verified result
-              </p>
-            </div>
-            <div className="page-actions">
-              <button className="secondary" onClick={share}>
-                <Link2 size={16} /> Share
-              </button>
-              {view === 'workload' && (
-                <button className="primary" onClick={() => setNewRun(true)}>
-                  New run <ArrowUpRight size={16} />
-                </button>
-              )}
-              {shareState && (
-                <output className="share-status">{shareState}</output>
-              )}
-            </div>
-          </div>
-          <div role="status" className="sr-only">
-            {p.ground
-              ? `Ground contact available. Current owner ODC-${p.owner}.`
-              : 'Ground contact offline. Current owner unknown.'}{' '}
-            {p.verification === 'verified'
-              ? 'Fixture integrity verified.'
-              : p.verification === 'failed'
-                ? 'Integrity check failed.'
-                : ''}
-          </div>
-          <div className="summary-grid" aria-label="Ground summary">
-            <Summary
-              icon={<Radio size={17} />}
-              label="Ground contact"
-              value={p.ground ? 'Connected' : 'Offline'}
-              detail={
-                p.ground
-                  ? 'Gateway receiving telemetry'
-                  : 'Simulated ground route unavailable'
-              }
-              tone={p.ground ? 'mint' : 'amber'}
-            />
-            <Summary
-              icon={<Satellite size={17} />}
-              label="Workload owner"
-              value={p.owner ? 'ODC-' + p.owner : 'Current owner unknown'}
-              detail={
-                p.owner
-                  ? `Screening v1 · Epoch ${p.epoch}`
-                  : `Last known ODC-${p.lastOwner} · ${stamp(p.last)}`
-              }
-              tone={p.owner ? 'cyan' : 'amber'}
-            />
-            <Summary
-              icon={<Layers3 size={17} />}
-              label="Confirmed tiles"
-              value={
-                <>
-                  {p.completed} <small>/ 120</small>
-                </>
-              }
-              detail={
-                p.completed === 120
-                  ? 'Screening complete'
-                  : 'Screening v1 · Ground confirmation'
-              }
-              progress={p.completed / 120}
-            />
-            <Summary
-              icon={<Clock3 size={17} />}
-              label="Observation age"
-              value={`${p.age} s`}
-              detail={`${p.age ? 'Last sample' : 'Observed'} at ${stamp(p.last)}`}
-              tone={p.age ? 'amber' : 'mint'}
-            />
-          </div>
-          <Workload p={p} />
-          {playback}
-          {historyPanel}
-          <footer>
-            <span>
-              <Orbit size={16} /> Relay · Independent portfolio simulation
-            </span>
-            <a href={href('evidence')} onClick={(e) => navigate(e, 'evidence')}>
-              Assumptions and sources <ArrowUpRight size={15} />
-            </a>
-          </footer>
-        </main>
       )}
       <dialog
         ref={info}

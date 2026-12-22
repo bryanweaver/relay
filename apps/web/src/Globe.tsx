@@ -36,7 +36,7 @@ import {
   type WebGLRenderer,
   Line3,
 } from 'three'
-import { layoutLabels } from './labelLayout'
+import { firstHop, layoutLabels } from './labelLayout'
 import { earthShader, shell } from './earthShader'
 import { loadBitmap, lowMaps, startup, type Maps } from './boot'
 import { chasePose, createRig, heroPose } from './cameraRig'
@@ -219,6 +219,7 @@ function LinkLine({
 const origin = new Vector3()
 function World({
   selected,
+  target,
   labels,
   ground: connected,
   peer,
@@ -247,16 +248,15 @@ function World({
 
   const nodes = useMemo(() => [...net.points.map(displayPoint), ground], [net])
   const dirs = useMemo(() => headings(net.time), [net.time])
-  const route = useMemo(() => {
-    const path = net.peer.map((i) => nodes[i])
-    return selected === 'A' ? path : path.reverse()
-  }, [net, nodes, selected])
-  const node = nodes[selected === 'A' ? 0 : 1]
-  // Without a route to look down, face the direction of travel.
-  const toward = () =>
-    route.length > 1
-      ? route[1].clone().sub(node)
-      : dirs[selected === 'A' ? 0 : 1]
+  const node = nodes[target]
+  // Look down the data route. Off the route, face the direction of travel.
+  const toward = () => {
+    const i = net.peer.indexOf(target)
+    const next = net.peer[i + 1] ?? net.peer[i - 1]
+    return i < 0 || next === undefined
+      ? dirs[target]
+      : nodes[next].clone().sub(node)
+  }
 
   useLayoutEffect(() => {
     const layer = labels.current?.parentElement
@@ -378,7 +378,8 @@ function World({
       mark(elements[1], flowPath.indexOf(1))
       mark(elements[2], flowPath.indexOf(nodes.length - 1))
       hops.forEach((id, i) => {
-        if (elements[5 + i]) mark(elements[5 + i], flowPath.indexOf(id))
+        if (elements[firstHop + i])
+          mark(elements[firstHop + i], flowPath.indexOf(id))
       })
       const strip = tracker.current?.children
       if (strip) for (let i = 0; i < strip.length; i++) mark(strip[i], i)
@@ -388,18 +389,20 @@ function World({
         .copy(point)
         .applyMatrix4(camera.matrixWorldInverse)
       if (view.z > -camera.near) return { x: -999, y: -999, hidden: true }
+      const reach =
+        (0.055 * height * camera.projectionMatrix.elements[5]) / (-2 * view.z)
       const projected = view.applyMatrix4(camera.projectionMatrix)
       const x = ((1 + projected.x) * width) / 2
       const y = ((1 - projected.y) * height) / 2
       const nearest = scratch.line
         .set(camera.position, point)
         .closestPointToPoint(origin, true, scratch.nearest)
-      return { x, y, hidden: nearest.lengthSq() < 1.51 * 1.51 }
+      return { x, y, reach, hidden: nearest.lengthSq() < 1.51 * 1.51 }
     }
-    const points = [project(nodes[0]), project(nodes[1])]
+    const points = nodes.slice(0, -1).map(project)
     // The dot keeps a small or eclipsed craft findable; up close it yields to
     // the spacecraft itself.
-    points.forEach(({ hidden }, i) => {
+    points.slice(0, 2).forEach(({ hidden }, i) => {
       const depth = camera.position.distanceTo(nodes[i])
       const near = Math.min(1, Math.max(0, (depth - 1.6) / 1.6))
       const size = (hidden ? 0.0055 : 0.0065 * near) * depth
@@ -413,8 +416,7 @@ function World({
       labels.current,
       width,
       height,
-      points[0],
-      points[1],
+      points,
       project(ground),
       rig.focused || flow ? hops.map((i) => project(nodes[i])) : [],
       !rig.focused,
@@ -455,7 +457,7 @@ function World({
     drift.current.x = drift.current.y = 0
     if (first) rig.jump(camera, heroPose())
     if (!fresh) {
-      // Picking the other ODC anywhere rides the orbit across to it.
+      // Picking another craft anywhere rides the orbit across to it.
       if (rig.focused) rig.fly(camera, chasePose(node, toward()), true)
     } else if (action.kind === 'focus')
       rig.fly(camera, chasePose(node, toward()), true)
@@ -478,7 +480,7 @@ function World({
       )
     invalidate()
     // Replay ticks are handled below without restarting the flight.
-  }, [action, selected, camera, invalidate, rig])
+  }, [action, target, camera, invalidate, rig])
   useLayoutEffect(() => {
     const previous = station.current
     station.current = node

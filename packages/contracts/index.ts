@@ -23,4 +23,7 @@ export function validateSpec(spec: RunSpec) {
 }
 export const clampTime = (value: number) =>
   Number.isFinite(value) ? Math.max(0, Math.min(55, Math.trunc(value))) : 8
-export const stamp = (t: number) => 'T+' + String(t).padStart(2, '0')
+/** Time since the run started, as T+mm:ss. */
+export const stamp = (t: number) =>
+  'T+' +
+  [Math.floor(t / 60), t % 60].map((v) => String(v).padStart(2, '0')).join(':')

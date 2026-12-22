@@ -12,7 +12,15 @@ import { stamp, type NodeId } from '../../../packages/contracts'
 import { type Projection } from '../../../packages/domain/replay'
 import { ButtonIcon, Status } from './Controls'
 
-export function Sparkline({ p, node }: { p: Projection; node: NodeId }) {
+export function Sparkline({
+  p,
+  node,
+  compact = false,
+}: {
+  p: Projection
+  node: NodeId
+  compact?: boolean
+}) {
   const points = p.history.map((s) => ({
     t: s.t,
     power: s.nodes?.find((n) => n.node === node)?.power,
@@ -31,6 +39,19 @@ export function Sparkline({ p, node }: { p: Projection; node: NodeId }) {
     })
     .join(' ')
   const recent = points.at(-1)?.power
+  // The meter above it carries the value, so the card shows only the shape.
+  if (compact)
+    return (
+      <svg
+        className="mini-trend"
+        viewBox="0 0 276 58"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+      >
+        <path d="M0 43.2 H276" className="threshold" />
+        <path d={d} className="spark" />
+      </svg>
+    )
   return (
     <div className="chart">
       <div className="chart-title">

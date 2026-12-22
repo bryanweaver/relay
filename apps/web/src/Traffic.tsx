@@ -19,6 +19,7 @@ import {
   Quaternion,
   Vector3,
 } from 'three'
+import { useFrame } from '@react-three/fiber'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 const steps = 28
@@ -156,6 +157,23 @@ const craft = mergeGeometries([
     '#65d8ff',
   ),
 ])
+// A smaller bus with a single wing pair and an optical terminal fore and aft.
+const relayCraft = mergeGeometries([
+  painted(new BoxGeometry(0.026, 0.024, 0.04), '#dbe3ea'),
+  painted(new BoxGeometry(0.027, 0.008, 0.024), '#8fa3b5'),
+  ...[-1, 1].flatMap((side) => [
+    painted(
+      new BoxGeometry(0.036, 0.002, 0.026).translate(side * 0.036, 0, 0),
+      '#2c5f9e',
+    ),
+    painted(
+      new ConeGeometry(0.008, 0.014, 12)
+        .rotateX((side * Math.PI) / 2)
+        .translate(0, 0.004, side * 0.027),
+      '#76e3bb',
+    ),
+  ]),
+])
 const dart = new ConeGeometry(0.03, 0.105, 5)
 const basis = new Matrix4(),
   x = new Vector3(),
@@ -163,7 +181,7 @@ const basis = new Matrix4(),
   z = new Vector3(),
   yAxis = new Vector3(0, 1, 0),
   turn = new Quaternion(),
-  one = new Vector3(1, 1, 1)
+  scale = new Vector3()
 
 export function Craft({
   heads,
@@ -176,6 +194,8 @@ export function Craft({
 }) {
   const odc = useRef<InstancedMesh>(null)
   const relays = useRef<InstancedMesh>(null)
+  const models = useRef<InstancedMesh>(null)
+  const sizes = useRef<number[]>([])
   const count = dirs.length - 2
   useLayoutEffect(() => {
     for (let i = 0; i < 2; i++) {
@@ -188,17 +208,37 @@ export function Craft({
       )
     }
     odc.current!.instanceMatrix.needsUpdate = true
-    for (let i = 0; i < count; i++)
+    for (let i = 0; i < count; i++) {
+      const head = heads[i + 2]
+      y.copy(head).normalize()
+      x.crossVectors(y, dirs[i + 2]).normalize()
+      z.crossVectors(x, y)
+      models.current!.setMatrixAt(i, basis.makeBasis(x, y, z).setPosition(head))
+    }
+    models.current!.instanceMatrix.needsUpdate = true
+    sizes.current = []
+  }, [heads, dirs, count])
+  // The arrow marks a distant relay. Up close it yields to the spacecraft.
+  useFrame(({ camera }) => {
+    let changed = false
+    for (let i = 0; i < count; i++) {
+      const head = heads[i + 2]
+      const depth = camera.position.distanceTo(head)
+      const size = Math.min(1, Math.max(0, (depth - 1.6) / 1.6))
+      if (sizes.current[i] === size) continue
+      sizes.current[i] = size
+      changed = true
       relays.current!.setMatrixAt(
         i,
         basis.compose(
-          heads[i + 2],
+          head,
           turn.setFromUnitVectors(yAxis, dirs[i + 2]),
-          one,
+          scale.setScalar(size),
         ),
       )
-    relays.current!.instanceMatrix.needsUpdate = true
-  }, [heads, dirs, count])
+    }
+    if (changed) relays.current!.instanceMatrix.needsUpdate = true
+  })
   const route = peer.join()
   useLayoutEffect(() => {
     const on = new Color('#a5efff'),
@@ -213,6 +253,14 @@ export function Craft({
       <instancedMesh
         ref={odc}
         args={[craft, undefined, 2]}
+        frustumCulled={false}
+        dispose={null}
+      >
+        <meshBasicMaterial vertexColors side={DoubleSide} />
+      </instancedMesh>
+      <instancedMesh
+        ref={models}
+        args={[relayCraft, undefined, count]}
         frustumCulled={false}
         dispose={null}
       >

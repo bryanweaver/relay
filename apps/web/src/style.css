@@ -190,9 +190,6 @@ small,
   color: var(--cyan);
   margin-bottom: 9px;
 }
-.breadcrumb-divider {
-  color: #608099;
-}
 h1 {
   font-size: clamp(30px, 3.15vw, 47px);
   letter-spacing: -0.052em;
@@ -202,23 +199,6 @@ h1 {
 .subtitle {
   color: var(--muted);
   margin-top: 8px;
-}
-.page-actions {
-  display: flex;
-  gap: 8px;
-  position: relative;
-}
-.share-status {
-  position: absolute;
-  right: 0;
-  top: 49px;
-  z-index: 5;
-  background: #152a3d;
-  padding: 10px;
-  overflow-wrap: anywhere;
-  max-width: 260px;
-  width: max-content;
-  border-radius: 8px;
 }
 .primary,
 .secondary,
@@ -261,44 +241,6 @@ h1 {
   border-radius: 12px;
   background: var(--surface);
   min-width: 0;
-}
-.summary-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
-}
-.summary {
-  min-height: 97px;
-  padding: 12px 14px;
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.summary-label {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--muted);
-  font-size: 12px;
-}
-.summary-label svg {
-  color: #82a3bc;
-}
-.summary strong {
-  font: 700 clamp(16px, 1.6vw, 23px)/1.25 var(--mono);
-  letter-spacing: -0.06em;
-  margin-top: 3px;
-}
-.summary strong small {
-  font-size: 0.64em;
-  color: var(--muted);
-}
-.summary > span {
-  color: var(--muted);
-  font-size: 12px;
 }
 .progress-line {
   position: absolute;
@@ -467,12 +409,12 @@ h1 {
   transform: translate(-50%, -100%);
 }
 .diagram .node-a {
-  left: 25.9%;
-  top: 36%;
+  left: 16.6%;
+  top: 32%;
 }
 .diagram .node-b {
-  left: 74%;
-  top: 26%;
+  left: 85.7%;
+  top: 41.5%;
 }
 .diagram .gateway {
   left: 44.2%;
@@ -869,9 +811,6 @@ dialog input {
     margin-top: 0;
     grid-row: 3;
   }
-  .summary-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .scene-stage {
     height: calc(100% - 49px);
   }
@@ -909,27 +848,6 @@ dialog input {
   .page-heading {
     align-items: start;
     gap: 6px;
-  }
-  .page-actions {
-    flex-direction: column;
-  }
-  .page-actions .secondary,
-  .page-actions .primary {
-    padding: 0 8px;
-    gap: 5px;
-  }
-  .summary-grid {
-    gap: 7px;
-  }
-  .summary {
-    padding: 8px;
-    min-height: 89px;
-  }
-  .summary strong {
-    font-size: 16px;
-  }
-  .summary > span {
-    font-size: 12px;
   }
   .playback-body {
     grid-template-columns: 1fr;
@@ -980,7 +898,7 @@ dialog input {
   }
   .event-list summary {
     gap: 5px;
-    grid-template-columns: 42px 1fr auto 14px;
+    grid-template-columns: 52px 1fr auto 14px;
   }
   .late-label {
     font-size: 10px;
@@ -1308,9 +1226,6 @@ button.diagram-node::before {
 .console .node-stack button:hover {
   border-color: #63b1d3;
 }
-.console .module .power-body .chart svg {
-  display: block;
-}
 @media (max-width: 620px) {
   .scene .scene-legend {
     padding: 5px;
@@ -1342,8 +1257,7 @@ dialog.info-sheet {
   gap: 8px;
   margin: 12px 0;
 }
-.quota-presets button,
-.page-heading input {
+.quota-presets button {
   color: var(--text);
   background: var(--bg);
   border: 1px solid var(--line);
@@ -1356,9 +1270,6 @@ dialog.info-sheet {
   border-color: currentColor;
 }
 @media (max-width: 620px) {
-  .page-heading:has(input) {
-    flex-direction: column;
-  }
   .header-right .header-time {
     display: none;
   }
@@ -1395,8 +1306,37 @@ dialog.info-sheet {
   z-index: 3;
   border-radius: 50%;
 }
-.orbit-hit:hover {
+.craft-hit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  z-index: 2;
+  border-radius: 50%;
+}
+/* A relay behind Earth stays reachable from the cards of its neighbors. */
+.craft-hit[data-location='Far side'] {
+  visibility: hidden;
+}
+.orbit-hit:hover,
+.craft-hit:is(:hover, :focus-visible) {
   box-shadow: inset 0 0 0 1px var(--cyan);
+}
+.craft-hit:is(:hover, :focus-visible)::after {
+  content: attr(data-name);
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #061721e8;
+  color: var(--text);
+  font: 600 11px var(--mono);
 }
 .scene:has(.node-peek) .scene-legend {
   display: none;
@@ -1556,7 +1496,7 @@ dialog.node-drawer {
 .node-peek .node-motion {
   border-top: 1px solid #21394c;
   margin-top: 3px;
-  padding-top: 2px;
+  padding-top: 6px;
   white-space: nowrap;
 }
 .node-motion > span {
@@ -1567,7 +1507,12 @@ dialog.node-drawer {
 .node-motion svg {
   color: var(--cyan);
 }
-.node-peek .node-motion button {
+.node-peek .node-links {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+}
+.node-peek .node-links button {
   font: 600 11px var(--mono);
   color: var(--cyan);
 }

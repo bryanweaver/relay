@@ -1,3 +1,5 @@
+import { names } from '../../../packages/domain/network'
+
 function positionLabel(el: Element, x: number, y: number, reason = '') {
   const label = el as HTMLElement
   const transform =
@@ -10,13 +12,21 @@ function positionLabel(el: Element, x: number, y: number, reason = '') {
   if (label.dataset.location !== reason) label.dataset.location = reason
 }
 
-type Point = { x: number; y: number; hidden: boolean }
+// Children of the label layer: two ODC labels, Ground, one hit target per
+// spacecraft, then the names of the relays on the route.
+export const firstHop = 3 + names.length
+type Point = {
+  x: number
+  y: number
+  hidden: boolean
+  /** Half the spacecraft's width on screen, in pixels. */
+  reach?: number
+}
 export function layoutLabels(
   container: HTMLDivElement,
   width: number,
   height: number,
-  A: Point,
-  B: Point,
+  craft: Point[],
   ground: Point,
   hops: Point[] = [],
   outward = false,
@@ -35,8 +45,8 @@ export function layoutLabels(
       : { x, y, reason }
   }
 
-  const a = place(A, true),
-    b = place(B, false)
+  const a = place(craft[0], true),
+    b = place(craft[1], false)
   const gx = ground.x,
     gy = ground.y + 24
   if (Math.abs(a.x - b.x) < 100 && Math.abs(a.y - b.y) < 52) {
@@ -67,16 +77,18 @@ export function layoutLabels(
   positionLabel(elements[0], a.x, a.y, a.reason)
   positionLabel(elements[1], b.x, b.y, b.reason)
   positionLabel(elements[2], gx, gy)
-  positionLabel(elements[3], A.x, A.y)
-  positionLabel(elements[4], B.x, B.y)
+  craft.forEach(({ x, y, hidden }, i) =>
+    positionLabel(elements[3 + i], x, y, hidden ? 'Far side' : ''),
+  )
   hops.forEach((hop, i) => {
-    const label = elements[5 + i]
+    const label = elements[firstHop + i]
     if (!label) return
     // In the orbit view, sit outside the ring, clear of the route lines.
     const dx = hop.x - width / 2,
       dy = hop.y - height / 2
     const push = outward ? 20 / Math.max(1, Math.hypot(dx, dy)) : 0
-    const x = hop.x + (outward ? dx * push : 19),
+    const x =
+        hop.x + (outward ? dx * push : Math.max(19, (hop.reach ?? 0) + 14)),
       y = hop.y + (outward ? dy * push : -9)
     const outside = x < 10 || x > width - 10 || y < 10 || y > height - 8
     positionLabel(
