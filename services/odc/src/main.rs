@@ -133,10 +133,15 @@ async fn main() {
         .await
         .expect("serve");
 }
+#[cfg(unix)]
 async fn shutdown() {
     use tokio::signal::unix::{SignalKind, signal};
     let mut terminate = signal(SignalKind::terminate()).expect("signal");
     tokio::select! { _ = terminate.recv() => {}, _ = tokio::signal::ctrl_c() => {} }
+}
+#[cfg(not(unix))]
+async fn shutdown() {
+    let _ = tokio::signal::ctrl_c().await;
 }
 
 async fn state(State(node): State<Shared>) -> Json<Value> {

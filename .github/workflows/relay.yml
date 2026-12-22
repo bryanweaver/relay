@@ -58,6 +58,34 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+  # `npm run cluster` on Windows, with and without Visual Studio's linker.
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [gnu, msvc]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: |
+          rustup toolchain install stable-x86_64-pc-windows-${{ matrix.toolchain }} --profile minimal
+          rustup default stable-x86_64-pc-windows-${{ matrix.toolchain }}
+      - run: cargo test --locked --manifest-path services/odc/Cargo.toml
+      - name: Start the cluster, then cut ground and crash the owner
+        run: |
+          npm run cluster > cluster.log 2>&1 &
+          for _ in $(seq 240); do curl -fs localhost:8080/lab/conditions && break; sleep 1; done
+          npm run incident -- --reference 'services\odc\target\release\odc.exe reference RUN'
+      - if: failure()
+        run: cat cluster.log
   # The Docker Compose setup, on slow and lossy links.
   compose:
     runs-on: ubuntu-latest

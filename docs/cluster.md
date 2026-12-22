@@ -28,6 +28,8 @@ All three serve the console and live controls at <http://localhost:8080/?view=cl
 | `npm run cluster:docker` | Docker | Docker Compose with PostgreSQL and a disk for each node. |
 | `npm run cluster:k3d` | Docker, k3d, kubectl | Three Kubernetes nodes: ground, ODC-A and ODC-B. Remove it with `scripts/k3d.sh down`. |
 
+On Windows, `npm run cluster` works with either Rust toolchain. The GNU one (`scoop install rustup-gnu mingw`) does not need Visual Studio. Run the k3d option inside WSL.
+
 Run `npm ci` first. `npm run cluster -- --help` lists the options. To edit the page against a running cluster, use `GATEWAY=http://127.0.0.1:8080 npm run dev`.
 
 There is no authentication. The first two options listen on this machine only, and k3d publishes its port on 127.0.0.1. Do not expose them.

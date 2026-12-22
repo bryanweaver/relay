@@ -35,10 +35,16 @@ build(
   'Rust is needed for the ODC nodes: https://rustup.rs. Or use Docker: npm run cluster:docker',
 )
 if (!existsSync('apps/web/dist/index.html'))
-  build('npm', ['run', 'build'], 'npm is needed to build the web page.')
+  // Run Vite through Node. On Windows, npm is a script that cannot be spawned.
+  build(
+    process.execPath,
+    ['node_modules/vite/bin/vite.js', 'build', 'apps/web'],
+    'Run npm ci first.',
+  )
 
 const target = process.env.CARGO_TARGET_DIR ?? 'services/odc/target'
-const odc = resolve(target, 'release/odc')
+const windows = process.platform === 'win32'
+const odc = resolve(target, windows ? 'release/odc.exe' : 'release/odc')
 const data = mkdtempSync(join(tmpdir(), 'relay-'))
 const gateway = `http://127.0.0.1:${values.port}`
 const children = new Set<ChildProcess>()
@@ -74,7 +80,11 @@ function stop(code: number) {
   children.forEach((child) => child.kill('SIGTERM'))
   setTimeout(() => {
     children.forEach((child) => child.kill('SIGKILL'))
-    rmSync(data, { recursive: true, force: true })
+    try {
+      rmSync(data, { recursive: true, force: true, maxRetries: 5 })
+    } catch {
+      console.error(`Could not remove ${data}`)
+    }
     process.exit(code)
   }, 700)
 }
