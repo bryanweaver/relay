@@ -6,6 +6,8 @@ A browser-based simulation of a compute workload moving between two orbital node
 
 Behind it is a [real backend](docs/cluster.md): two Rust nodes, a Node gateway and PostgreSQL. Every push starts them on Kubernetes, cuts the ground link, deletes the pod that owns the work and checks that the result is still byte-for-byte correct. **[Watch the latest recorded run](https://bryanweaver.github.io/relay/?view=cluster)**.
 
+![Recorded cluster run: work continues through the ground outage and reports arrive together when contact returns](docs/screenshots/cluster.png)
+
 ![Operations dashboard with a live globe, compute, connectivity, power and event panels](docs/screenshots/operations.png)
 
 | Ride behind a node and look down its data route | Follow a downlink hop by hop |
