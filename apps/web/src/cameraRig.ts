@@ -75,6 +75,19 @@ export function createRig() {
     } | null
     to: Pose
   } | null = null
+  // Sliding from craft to craft along the network. The pose turns about Earth's
+  // center with the path, so the view never re-aims.
+  let ride: {
+    from: Pose
+    path: Vector3[]
+    legs: { turn: Quaternion; angle: number }[]
+    total: number
+    start: number
+    duration: number
+  } | null = null
+  // The point in orbit that the focused view travels with.
+  const anchor = new Vector3()
+  let stationed = false
   let focused = false
   let home: Pose | null = null
   const spin = new Quaternion(),
@@ -88,8 +101,28 @@ export function createRig() {
     camera.lookAt(pose.target)
     camera.updateMatrixWorld()
   }
+  function slide(progress: number) {
+    const { from, path, legs, total } = ride!
+    spin.identity()
+    let left = progress * total,
+      i = 0
+    for (; i < legs.length - 1 && left > legs[i].angle; i++) {
+      spin.premultiply(legs[i].turn)
+      left -= legs[i].angle
+    }
+    const part = legs[i].angle ? Math.min(1, left / legs[i].angle) : 1
+    spin.premultiply(twist.identity().slerp(legs[i].turn, part))
+    const height = path[i].length() * (1 - part) + path[i + 1].length() * part
+    const grow = height / path[0].length()
+    pose.position.copy(from.position).applyQuaternion(spin).multiplyScalar(grow)
+    pose.target.copy(from.target).applyQuaternion(spin).multiplyScalar(grow)
+    pose.up.copy(from.up).applyQuaternion(spin)
+    anchor.copy(path[0]).applyQuaternion(spin).multiplyScalar(grow)
+  }
   function interrupt(camera: PerspectiveCamera) {
+    ride = null
     if (!flight) return
+    stationed = false
     const depth = camera.position.distanceTo(flight.to.target)
     pose.position.copy(camera.position)
     pose.up.set(0, 1, 0).applyQuaternion(camera.quaternion)
@@ -106,17 +139,52 @@ export function createRig() {
       return focused
     },
     get flying() {
-      return flight !== null
+      return flight !== null || ride !== null
+    },
+    get riding() {
+      return ride !== null
+    },
+    /** True once a focus flight has framed its craft. */
+    get stationed() {
+      return stationed
+    },
+    /** Slide along craft positions, starting at the one now in view. */
+    ride(camera: PerspectiveCamera, stops: Vector3[]) {
+      interrupt(camera)
+      // Mid-ride, skip the first stop when that would mean turning back to it.
+      const [first, next] = stops
+      const ahead = !next || anchor.angleTo(next) > first.angleTo(next)
+      const path = [anchor.clone(), ...(ahead ? stops : stops.slice(1))]
+      const legs = path.slice(1).map((to, i) => ({
+        angle: path[i].angleTo(to),
+        turn: new Quaternion().setFromUnitVectors(
+          path[i].clone().normalize(),
+          to.clone().normalize(),
+        ),
+      }))
+      const total = legs.reduce((sum, leg) => sum + leg.angle, 0)
+      ride = {
+        from: {
+          position: pose.position.clone(),
+          target: pose.target.clone(),
+          up: pose.up.clone(),
+        },
+        path,
+        legs,
+        total,
+        start: performance.now(),
+        duration: 450 + 700 * total,
+      }
     },
     jump(camera: PerspectiveCamera, to: Pose) {
-      flight = null
-      focused = false
+      flight = ride = null
+      focused = stationed = false
       pose.position.copy(to.position)
       pose.target.copy(to.target)
       pose.up.copy(to.up)
       apply(camera)
     },
-    fly(camera: PerspectiveCamera, to: Pose, focus: boolean) {
+    fly(camera: PerspectiveCamera, to: Pose, focus: boolean, craft?: Vector3) {
       interrupt(camera)
       if (focus && !focused)
         home = {
@@ -126,6 +194,8 @@ export function createRig() {
         }
       const riding = focused
       focused = focus
+      stationed = false
+      if (focus && craft) anchor.copy(craft)
       const from = camera.position.clone()
       const base = camera.quaternion.clone()
       const angle = from.angleTo(to.position)
@@ -173,11 +243,19 @@ export function createRig() {
     interrupt,
     /** Advance a flight. Returns true while another frame is needed. */
     step(camera: PerspectiveCamera, now: number) {
+      if (ride) {
+        const t = clamp((now - ride.start) / ride.duration, 0, 1)
+        slide(t * t * (3 - 2 * t))
+        if (t === 1) ride = null
+        apply(camera)
+        return ride !== null
+      }
       if (!flight) return false
       const t = clamp((now - flight.start) / flight.duration, 0, 1)
       if (t === 1) {
         const { to } = flight
         flight = null
+        stationed = focused
         pose.position.copy(to.position)
         pose.target.copy(to.target)
         pose.up.copy(to.up)
@@ -213,6 +291,18 @@ export function createRig() {
     },
     /** Keep station with a moving craft, preserving the user's own angle. */
     follow(camera: PerspectiveCamera, from: Vector3, to: Vector3) {
+      if (ride) {
+        // The destination moved a little. Land where it is now.
+        const { path, legs } = ride
+        const i = legs.length - 1
+        path[i + 1].copy(to)
+        legs[i].turn.setFromUnitVectors(
+          offset.copy(path[i]).normalize(),
+          right.copy(to).normalize(),
+        )
+        return
+      }
+      anchor.copy(to)
       spin.setFromUnitVectors(
         offset.copy(from).normalize(),
         right.copy(to).normalize(),

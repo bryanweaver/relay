@@ -71,3 +71,45 @@ it('points every tail along real motion', () => {
   expect(altitude).toBeGreaterThan(500)
   expect(compass).toMatch(/^[NESW]{1,2}$/)
 })
+
+it('rides between craft without re-aiming, even when redirected midway', () => {
+  const rig = createRig()
+  const camera = new PerspectiveCamera(36, 1.6, 0.05, 80)
+  const at = (degrees: number) => {
+    const a = (degrees * Math.PI) / 180
+    return new Vector3(Math.cos(a) * 2.1, Math.sin(a) * 2.1, 0)
+  }
+  const stops = [at(0), at(36), at(72)]
+  rig.jump(camera, heroPose())
+  rig.fly(camera, chasePose(stops[0], at(36).sub(at(0))), true, stops[0])
+  expect(rig.stationed).toBe(false)
+  rig.step(camera, performance.now() + 1e5)
+  expect(rig.stationed).toBe(true)
+  // Aim and height as seen from the point in orbit below the camera.
+  const view = () => {
+    const up = camera.position.clone().normalize()
+    const look = camera.getWorldDirection(new Vector3())
+    return [camera.position.length(), look.dot(up), look.z]
+  }
+  const before = view()
+  const same = () =>
+    view().forEach((v, i) => expect(v).toBeCloseTo(before[i], 5))
+  rig.ride(camera, stops)
+  let last = camera.position.clone()
+  for (const ms of [200, 500, 800, 1100]) {
+    expect(rig.step(camera, performance.now() + ms)).toBe(true)
+    same()
+    expect(camera.position.distanceTo(last)).toBeGreaterThan(0.01)
+    last = camera.position.clone()
+  }
+  // Turn back to the first craft while still between two.
+  rig.ride(camera, [stops[2], stops[1], stops[0]])
+  expect(camera.position.distanceTo(last)).toBeLessThan(1e-6)
+  rig.step(camera, performance.now() + 1e5)
+  same()
+  const home = createRig()
+  const other = new PerspectiveCamera(36, 1.6, 0.05, 80)
+  home.fly(other, chasePose(stops[0], at(36).sub(at(0))), true, stops[0])
+  home.step(other, performance.now() + 1e5)
+  expect(camera.position.distanceTo(other.position)).toBeLessThan(1e-5)
+})

@@ -36,6 +36,7 @@ import {
   type WebGLRenderer,
   Line3,
 } from 'three'
+import { route } from '../../../packages/domain/network'
 import { firstHop, layoutLabels } from './labelLayout'
 import { earthShader, shell } from './earthShader'
 import { loadBitmap, lowMaps, startup, type Maps } from './boot'
@@ -336,10 +337,11 @@ function World({
     if (!labels.current) return
     const now = performance.now()
     if (rig.flying) {
+      const riding = rig.riding
       if (rig.step(camera, now)) invalidate()
       // Landed: brighten the confirmed route. Moving dots mean moving data, so
       // selection alone never plays one.
-      else if (rig.focused && peer === true) highlight.current = now
+      else if (!riding && rig.focused && peer === true) highlight.current = now
     }
     if (highlight.current) {
       const t = (now - highlight.current) / 900
@@ -449,6 +451,18 @@ function World({
 
   const handled = useRef<typeof action | null>(null)
   const station = useRef(node)
+  const aboard = useRef(target)
+  const visit = () => {
+    const from = aboard.current
+    aboard.current = target
+    if (rig.focused && rig.stationed && from !== target) {
+      const path = route(net.edges, from, target)
+      rig.ride(
+        camera,
+        (path.length ? path : [from, target]).map((i) => nodes[i]),
+      )
+    } else rig.fly(camera, chasePose(node, toward()), true, node)
+  }
   useLayoutEffect(() => {
     const first = handled.current === null
     const fresh = handled.current !== action
@@ -458,9 +472,8 @@ function World({
     if (first) rig.jump(camera, heroPose())
     if (!fresh) {
       // Picking another craft anywhere rides the orbit across to it.
-      if (rig.focused) rig.fly(camera, chasePose(node, toward()), true)
-    } else if (action.kind === 'focus')
-      rig.fly(camera, chasePose(node, toward()), true)
+      if (rig.focused) visit()
+    } else if (action.kind === 'focus') visit()
     else if (first) {
       // Startup and remounts always open on the hero view.
     } else if (action.kind === 'in' || action.kind === 'out')
@@ -486,7 +499,7 @@ function World({
     station.current = node
     if (!rig.focused || previous === node) return
     if (previous.angleTo(node) < 0.2) rig.follow(camera, previous, node)
-    else rig.fly(camera, chasePose(node, toward()), true)
+    else rig.fly(camera, chasePose(node, toward()), true, node)
   }, [node])
 
   const paths = useMemo(

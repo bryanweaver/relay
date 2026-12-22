@@ -58,7 +58,7 @@ The [early sketch](docs/archive/concept.html) and [original notes](docs/archive/
 ## Globe rendering
 
 - **Earth first.** [boot.ts](apps/web/src/boot.ts) draws Earth with raw WebGL before React loads. It shares [one lighting shader](apps/web/src/earthShader.ts) with the React Three Fiber scene, so the handoff does not change the picture. The 4K maps load after the first interactive frame.
-- **Chase view.** Selecting an ODC flies behind it and looks down its first data hop. [cameraRig.ts](apps/web/src/cameraRig.ts) owns flight, drag, zoom and station keeping. Dismissing the card returns to the previous view.
+- **Chase view.** Selecting an ODC flies behind it and looks down its first data hop. [cameraRig.ts](apps/web/src/cameraRig.ts) owns flight, drag, zoom and station keeping. From there, choosing another spacecraft slides along the route to it at the same angle and zoom. Dismissing the card returns to the previous view.
 - **Direction.** Tails trail each spacecraft along its inertial velocity. Moving dots always mean recorded data: one packet train per acknowledged 8 MB downlink, and one for the checkpoint handoff when Ground learns of it at T+00:40. The route lights up behind the data, and a strip names the node it has reached and those it has passed. The fixture records transfers per second, not per hop, so timing between hops is illustrative. Selecting an ODC only brightens its confirmed route.
 - **Idle cost.** The scene renders on demand and draws nothing at rest.
 
