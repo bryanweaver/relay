@@ -258,6 +258,7 @@ export function Dashboard({
         (show ? ' presenting' : '') +
         (full >= 0 ? ' zoomed' : '')
       }
+      data-ground={p.ground ? 'online' : 'offline'}
     >
       <h1 className="sr-only">Orbital operations</h1>
       <div className="strip">
@@ -274,7 +275,7 @@ export function Dashboard({
             <span role="status">● {status}</span>
           </span>
           <b>{p.owner ? 'Owner · ODC-' + p.owner : 'Current owner unknown'}</b>
-          <span>
+          <span className={p.age ? 'age-stale' : undefined}>
             Age <b>{p.age} s</b>
           </span>
           <Attention
@@ -361,50 +362,62 @@ export function Dashboard({
               Compute <small>{p.age ? 'Last known' : '2 nodes'}</small>
             </h2>
             <div className="node-stack">
-              {p.nodes.map((n) => (
-                <button
-                  key={n.node}
-                  aria-pressed={node === n.node}
-                  onClick={() => select(n.node)}
-                >
-                  <div>
-                    <strong>
-                      <i
-                        className="node-lamp"
-                        data-mode={
-                          p.age
-                            ? 'stale'
-                            : n.node === p.owner
-                              ? 'active'
-                              : 'standby'
-                        }
-                      />
-                      ODC-{n.node}
-                    </strong>
-                    <small>
-                      {n.node === p.lastOwner
-                        ? p.age
-                          ? 'Last owner'
-                          : 'Owner'
-                        : p.age
-                          ? 'Unknown'
-                          : 'Standby'}
-                    </small>
-                  </div>
-                  <Meter
-                    label="Scratch free"
-                    value={n.freeMB / 40}
-                    text={n.freeMB / 1000 + ' / 4 GB'}
-                  />
-                  <Meter
-                    label="Power headroom"
-                    value={n.power}
-                    text={n.power + '%'}
-                    low={n.power < 20}
-                  />
-                  <Sparkline p={p} node={n.node} compact />
-                </button>
-              ))}
+              {p.nodes.map((n) => {
+                const disconnected =
+                  p.ground &&
+                  p.peer === false &&
+                  p.owner !== null &&
+                  n.node !== p.owner
+                return (
+                  <button
+                    key={n.node}
+                    aria-pressed={node === n.node}
+                    data-disconnected={disconnected || undefined}
+                    onClick={() => select(n.node)}
+                  >
+                    <div>
+                      <strong>
+                        <i
+                          className="node-lamp"
+                          data-mode={
+                            disconnected
+                              ? 'offline'
+                              : p.age
+                                ? 'stale'
+                                : n.node === p.owner
+                                  ? 'active'
+                                  : 'standby'
+                          }
+                        />
+                        ODC-{n.node}
+                      </strong>
+                      <small>
+                        {disconnected
+                          ? 'Offline'
+                          : n.node === p.lastOwner
+                            ? p.age
+                              ? 'Last owner'
+                              : 'Owner'
+                            : p.age
+                              ? 'Unknown'
+                              : 'Standby'}
+                      </small>
+                    </div>
+                    <Meter
+                      label="Scratch free"
+                      value={n.freeMB / 40}
+                      text={n.freeMB / 1000 + ' / 4 GB'}
+                    />
+                    <Meter
+                      label="Power headroom"
+                      value={n.power}
+                      text={n.power + '%'}
+                      low={n.power < 20}
+                    />
+                    <Sparkline p={p} node={n.node} compact />
+                  </button>
+                )
+              })}
             </div>
             {full === 0 && (
               <div className="compute-detail">
@@ -427,8 +440,10 @@ export function Dashboard({
             ) : (
               <div className="readouts">
                 <div>
-                  Ground{' '}
-                  <b className={p.ground ? 'mint' : 'amber'}>
+                  <span className={!p.ground ? 'danger' : undefined}>
+                    Ground
+                  </span>{' '}
+                  <b className={p.ground ? 'mint' : 'danger'}>
                     {p.ground ? 'Connected' : 'Offline'}
                   </b>
                 </div>

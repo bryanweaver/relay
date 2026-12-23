@@ -41,12 +41,14 @@ export const OrbitPreview = memo(function OrbitPreview({
   labels,
   peer,
   connected,
+  disconnected,
   down,
 }: {
   net: ReturnType<typeof network>
   labels: RefObject<HTMLDivElement | null>
   peer: boolean | null
   connected: boolean
+  disconnected: [boolean, boolean]
   down: number[]
 }) {
   const nodes = [
@@ -105,7 +107,7 @@ export const OrbitPreview = memo(function OrbitPreview({
         cy={nodes.at(-1)!.y}
         rx="8"
         ry="8"
-        fill={connected ? '#76e3bb' : '#ffd083'}
+        fill={connected ? '#76e3bb' : '#ff8990'}
       />
       {records.map((sat, index) => {
         const step = (2 * Math.PI * 60000) / sat.no / 60
@@ -157,7 +159,13 @@ export const OrbitPreview = memo(function OrbitPreview({
               cx={marker.x}
               cy={marker.y}
               r={major ? 9 : 5}
-              fill={major ? '#8ce6ff' : '#8ea2ba'}
+              fill={
+                index < 2
+                  ? disconnected[index]
+                    ? '#ff8990'
+                    : '#8ce6ff'
+                  : '#8ea2ba'
+              }
             />
           </g>
         )

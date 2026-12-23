@@ -248,8 +248,17 @@ function Run({ events, links, actions, start, end, at, receipt }: Shown) {
         {(['A', 'B'] as const).map((id) => {
           const heard = view.heard[id]
           const age = heard ? at - heard.heardAt : 0
+          const disconnected = link
+            ? contact
+              ? !link.conditions[id === 'A' ? 'a' : 'b'].up
+              : !link.conditions.peer.up
+            : false
           return (
-            <article key={id} className={'cluster-node node-' + id}>
+            <article
+              key={id}
+              className={'cluster-node node-' + id}
+              data-disconnected={disconnected || undefined}
+            >
               <header>
                 <h2>ODC-{id}</h2>
                 {view.owner === id && (
@@ -281,10 +290,13 @@ function Run({ events, links, actions, start, end, at, receipt }: Shown) {
             </article>
           )
         })}
-        <article className="cluster-node">
+        <article
+          className="cluster-node"
+          data-disconnected={!contact || undefined}
+        >
           <header>
             <h2>Ground</h2>
-            <Status tone={contact ? 'mint' : 'amber'}>
+            <Status tone={contact ? 'mint' : 'danger'}>
               {contact ? 'In contact' : 'No contact'}
             </Status>
           </header>

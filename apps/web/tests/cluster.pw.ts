@@ -21,6 +21,9 @@ test('the cluster page replays a recording of a verified recovery', async ({
   await expect(page.getByText('No contact', { exact: true })).toBeVisible()
   await expect(page.getByText('Last known owner')).toBeVisible()
   await expect(page.getByText(/took ownership/)).toHaveCount(0)
+  await expect(
+    page.locator('.cluster-node[data-disconnected="true"] h2'),
+  ).toHaveText(['Ground'])
 
   await time.focus()
   await page.keyboard.press('End')

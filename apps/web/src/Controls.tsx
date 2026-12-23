@@ -27,7 +27,7 @@ export function Status({
   tone = 'mint',
 }: {
   children: React.ReactNode
-  tone?: 'mint' | 'amber' | 'cyan'
+  tone?: 'mint' | 'amber' | 'cyan' | 'danger'
 }) {
   return (
     <span className={'status ' + tone}>

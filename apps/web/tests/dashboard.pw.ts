@@ -259,3 +259,50 @@ test('links to retired pages open the matching panel at the same time', async ({
   await expect(page.locator('.event-list details')).toHaveCount(1)
   await expect(page.getByRole('slider')).toHaveValue('40')
 })
+
+test('ground contact loss and problematic events shift visual state cleanly', async ({
+  page,
+}) => {
+  await page.goto('/?t=8')
+  const consoleEl = page.locator('.console')
+  const gateway = page.locator('.globe-label .gateway')
+  const range = page.getByRole('slider', { name: 'Simulation time' })
+  await expect(consoleEl).toHaveAttribute('data-ground', 'online')
+  await expect(gateway).toHaveAttribute('data-online', 'true')
+  await expect(page.locator('.scene-outage')).toHaveCount(0)
+
+  await range.fill('30')
+  await expect(consoleEl).toHaveAttribute('data-ground', 'offline')
+  await expect(gateway).toHaveAttribute('data-online', 'false')
+  await expect(gateway).toHaveCSS('color', 'rgb(255, 137, 144)')
+  await expect(
+    page.locator('.satellite-label[data-disconnected="true"]'),
+  ).toHaveCount(0)
+  await expect(page.locator('.slot2 .readouts b.danger')).toHaveText('Offline')
+  await expect(page.locator('.scene-outage')).toContainText(
+    'Ground contact lost',
+  )
+  await expect(page.locator('.strip')).toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  )
+  await expect(
+    page.locator('.event-list details', { hasText: 'Ground contact lost' }),
+  ).toHaveAttribute('data-tone', 'danger')
+
+  await range.fill('40')
+  await expect(consoleEl).toHaveAttribute('data-ground', 'online')
+  await expect(gateway).toHaveAttribute('data-online', 'true')
+  await expect(page.locator('.scene-outage')).toHaveCount(0)
+  await expect(
+    page.locator('.event-list details', { hasText: 'Power policy triggered' }),
+  ).toHaveAttribute('data-tone', 'warning')
+  await expect(
+    page.locator('.event-list details', { hasText: 'Ground contact restored' }),
+  ).toHaveAttribute('data-tone', 'ok')
+
+  await page.goto('/?t=51&scenario=corrupt')
+  await expect(
+    page.locator('.event-list details', { hasText: 'Integrity check failed' }),
+  ).toHaveAttribute('data-tone', 'danger')
+})

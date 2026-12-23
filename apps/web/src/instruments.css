@@ -40,6 +40,10 @@
 .node-lamp[data-mode='stale'] {
   background: var(--amber);
 }
+.node-lamp[data-mode='offline'] {
+  background: var(--danger);
+  box-shadow: 0 0 7px #ff899088;
+}
 .relay-path {
   margin: 0;
 }
@@ -94,6 +98,9 @@
 .relay-path li:first-child i,
 .relay-path li:last-child i {
   border-radius: 2px;
+}
+.relay-path li[data-disconnected='true'] {
+  color: var(--danger);
 }
 .relay-path[data-confirmed='true'] li i {
   color: var(--cyan);
@@ -274,6 +281,11 @@
   );
   color: #576675;
 }
+.link-details li[data-disconnected='true'] button {
+  color: var(--danger);
+  border-color: #c9586b;
+  background: #271018;
+}
 .link-details[data-lit='true'] li i {
   color: var(--mint);
   filter: drop-shadow(0 0 4px #76e3bb70);
@@ -310,6 +322,20 @@
   color: var(--text);
   padding-top: 12px;
   line-height: 1.6;
+}
+.ground-circuit[data-offline] {
+  color: var(--danger);
+}
+.console[data-ground='offline'] .node-stack .bar i,
+.console[data-ground='offline'] .job .bar i {
+  background: #9f7d47;
+}
+.console[data-ground='offline'] .node-stack .low .bar i {
+  background: var(--amber);
+}
+.console[data-ground='offline'] .node-lamp[data-mode='stale'] {
+  background: var(--amber);
+  box-shadow: 0 0 6px #ffd08366;
 }
 .ack-strip {
   display: flex;
