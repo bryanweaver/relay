@@ -71,6 +71,9 @@ small,
 .cyan {
   color: var(--cyan);
 }
+.danger {
+  color: var(--danger);
+}
 .topbar {
   height: 56px;
   border-bottom: 1px solid var(--line);
@@ -385,6 +388,12 @@ h1 {
 .gateway-marker {
   fill: var(--mint);
 }
+.gateway-marker.offline,
+.idle-marker.offline,
+.active-marker.offline {
+  fill: var(--danger);
+  stroke: #8e3343;
+}
 .diagram-node {
   display: inline-flex;
   align-items: center;
@@ -424,6 +433,15 @@ h1 {
 .gateway {
   min-height: 28px;
   color: var(--mint);
+}
+.gateway[data-online='false'],
+.scene .diagram-node.gateway[data-online='false'],
+.scene .diagram-node[data-disconnected='true'],
+.diagram .diagram-node[data-disconnected='true'] {
+  color: var(--danger);
+  border-color: #c9586b;
+  background: #271018eb;
+  box-shadow: 0 0 12px #ff899044;
 }
 .scene-legend,
 .scene-tools {
@@ -675,6 +693,34 @@ input[type='number'] {
 }
 .event-list {
   padding: 0 13px;
+}
+.event-list details[data-tone] {
+  border-left: 3px solid transparent;
+  margin-inline: -6px;
+  padding-inline: 8px 6px;
+  border-radius: 0 4px 4px 0;
+}
+.event-list details[data-tone='danger'] {
+  border-left-color: var(--danger);
+  background: #26121a;
+}
+.event-list details[data-tone='danger'] .event-time,
+.event-list details[data-tone='danger'] summary strong {
+  color: var(--danger);
+}
+.event-list details[data-tone='warning'] {
+  border-left-color: var(--amber);
+  background: #231b11;
+}
+.event-list details[data-tone='warning'] .event-time,
+.event-list details[data-tone='warning'] summary strong {
+  color: var(--amber);
+}
+.event-list details[data-tone='ok'] {
+  border-left-color: #3f9c7f;
+}
+.event-list details[data-tone='ok'] .event-time {
+  color: var(--mint);
 }
 .event-list details + details {
   border-top: 1px solid var(--line);
@@ -1138,6 +1184,16 @@ button.diagram-node::before {
   padding: 8px 10px;
   gap: 14px;
 }
+.scene-legend span[data-offline] {
+  color: var(--danger);
+}
+.scene-legend span[data-offline] i.legend-ground {
+  border-top-color: var(--danger);
+}
+.scene[data-ground='offline'] .satellite-label {
+  border-style: dashed;
+  border-color: #9e7e46;
+}
 .scene .diagram-node.gateway {
   font-size: 11px;
   border-radius: 6px;
@@ -1211,6 +1267,12 @@ button.diagram-node::before {
 }
 .console .module .event-list summary:hover {
   background: #10273b;
+}
+.console .module .event-list details[data-tone='danger'] summary:hover {
+  background: #341822;
+}
+.console .module .event-list details[data-tone='warning'] summary:hover {
+  background: #2f2416;
 }
 .console .module .event-list summary .late-label {
   font-size: 11px;
@@ -1517,12 +1579,16 @@ dialog.node-drawer {
   color: var(--cyan);
 }
 
-.scene-flow {
+.scene-flow,
+.scene-outage {
   position: absolute;
   top: 58px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 11;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   padding: 4px 9px;
   border: 1px solid currentColor;
   border-radius: 6px;
@@ -1536,12 +1602,17 @@ dialog.node-drawer {
 .scene-flow[data-kind='downlink'] {
   color: var(--mint);
 }
+.scene-outage,
 .scene-flow[data-kind='paused'] {
-  color: var(--amber);
+  color: var(--danger);
+  background: #240f17eb;
+  border-color: #c9586b;
+  box-shadow: 0 0 18px #ff899033;
 }
 @container (width < 450px) {
   /* Clear the docked ODC labels in the top corners. */
-  .scene-flow {
+  .scene-flow,
+  .scene-outage {
     top: 96px;
     font-size: 10px;
   }

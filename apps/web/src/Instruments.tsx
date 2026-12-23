@@ -14,6 +14,8 @@ export function RelayPath({ p, route }: { p: Projection; route: number[] }) {
   const known = p.peer === true && route.length > 1
   const label =
     p.peer === null ? 'Predicted' : known ? 'Available' : 'Unavailable'
+  const disconnected =
+    p.ground && p.peer === false && p.owner ? (p.owner === 'B' ? 0 : 1) : -1
   return (
     <figure
       className="relay-path"
@@ -31,7 +33,11 @@ export function RelayPath({ p, route }: { p: Projection; route: number[] }) {
       </figcaption>
       <ol>
         {route.map((i) => (
-          <li key={i} title={names[i]}>
+          <li
+            key={i}
+            title={names[i]}
+            data-disconnected={i === disconnected || undefined}
+          >
             <i />
             {i === 0
               ? 'ODC-A'
@@ -72,6 +78,8 @@ export function LinkDetails({ p, route }: { p: Projection; route: number[] }) {
   const remaining = (outputBytes - p.bytes) / 1e6
   const confirmed = p.peer === true && lengths.length > 0
   const groundRoute = p.owner ? net.down[Number(p.owner === 'B')] : []
+  const disconnected =
+    p.ground && p.peer === false && p.owner ? (p.owner === 'B' ? 0 : 1) : -1
   return (
     <section className="link-details instrument-rack" data-lit={confirmed}>
       <header className="rack-heading">
@@ -88,7 +96,7 @@ export function LinkDetails({ p, route }: { p: Projection; route: number[] }) {
         <Register
           label="Ground"
           value={p.ground ? 'Online' : 'Offline'}
-          tone={p.ground ? 'mint' : 'amber'}
+          tone={p.ground ? 'mint' : 'danger'}
         />
         <Register label="Last report" value={stamp(p.last)} />
         <Register
@@ -106,7 +114,7 @@ export function LinkDetails({ p, route }: { p: Projection; route: number[] }) {
         </div>
         <ol>
           {route.map((i, j) => (
-            <li key={i}>
+            <li key={i} data-disconnected={i === disconnected || undefined}>
               <button aria-pressed={index === j} onClick={() => setSelected(j)}>
                 <span>
                   {i < 2 ? 'Compute ' + (i ? 'B' : 'A') : 'Relay ' + j}
@@ -134,7 +142,7 @@ export function LinkDetails({ p, route }: { p: Projection; route: number[] }) {
       </div>
       <div className="rack-plate">
         <div className="plate-tag">02 / Ground return · 10° elevation mask</div>
-        <div className="ground-circuit">
+        <div className="ground-circuit" data-offline={!p.ground || undefined}>
           {p.ground
             ? groundRoute
                 .slice()

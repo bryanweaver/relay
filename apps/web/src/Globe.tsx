@@ -223,6 +223,7 @@ function World({
   target,
   labels,
   ground: connected,
+  disconnected,
   peer,
   action,
   sun,
@@ -682,7 +683,13 @@ function World({
             depthTest={false}
             depthWrite={false}
             transparent
-            color={i === (selected === 'A' ? 0 : 1) ? '#8ce6ff' : '#c3d3e2'}
+            color={
+              disconnected[i]
+                ? '#ff8990'
+                : i === (selected === 'A' ? 0 : 1)
+                  ? '#8ce6ff'
+                  : '#c3d3e2'
+            }
           />
         </mesh>
       ))}
@@ -723,7 +730,7 @@ function World({
         <meshBasicMaterial
           depthWrite={false}
           transparent
-          color={connected ? '#76e3bb' : '#ffd083'}
+          color={connected ? '#76e3bb' : '#ff8990'}
         />
       </mesh>
     </>

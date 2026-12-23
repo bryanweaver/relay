@@ -21,6 +21,27 @@ import { type Projection } from '../../../packages/domain/replay'
 import { useClock } from './clock'
 import { ButtonIcon } from './Controls'
 
+type EventTone = 'danger' | 'warning' | 'ok'
+
+function eventTone(e: Projection['events'][number]): EventTone | undefined {
+  if (e.title === 'Ground contact lost' || e.title === 'Integrity check failed')
+    return 'danger'
+  if (
+    e.title === 'Downlink paused' ||
+    e.kind === 'migration.requested' ||
+    e.kind === 'migration.deferred' ||
+    e.title === 'Integrity unverified'
+  )
+    return 'warning'
+  if (
+    e.title === 'Ground contact restored' ||
+    e.title === 'Downlink resumed' ||
+    e.title === 'Fixture integrity verified'
+  )
+    return 'ok'
+  return undefined
+}
+
 export const Playback = memo(function Playback({
   p,
   clock,
@@ -228,7 +249,7 @@ const EventRow = memo(function EventRow({
   e: Projection['events'][number]
 }) {
   return (
-    <details>
+    <details data-tone={eventTone(e)}>
       <summary>
         <span className="event-time">{stamp(e.received)}</span>
         <strong>{e.title}</strong>

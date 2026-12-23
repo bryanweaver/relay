@@ -18,6 +18,36 @@
 .narration {
   justify-content: space-between;
 }
+.age-stale,
+.age-stale b {
+  color: var(--amber);
+}
+.node-stack button[data-disconnected='true'] {
+  border-color: #823847;
+}
+.node-stack button[data-disconnected='true'] strong,
+.node-stack button[data-disconnected='true'] small {
+  color: var(--danger);
+}
+.console[data-ground='offline'] .module.slot0,
+.console[data-ground='offline'] .module.slot3 {
+  border-color: #69512b;
+}
+.console[data-ground='offline'] .module.slot0 > h2 small,
+.console[data-ground='offline'] .node-stack small,
+.console[data-ground='offline'] .job span {
+  color: var(--amber);
+}
+.console[data-ground='offline'] .node-stack button {
+  border-style: dashed;
+  border-color: #5b482b;
+}
+.console[data-ground='offline'] .node-stack button[aria-pressed='true'] {
+  border-color: #8d6e3f;
+}
+.console[data-ground='offline'] .mini-trend .spark {
+  stroke: #a8844c;
+}
 .signal {
   gap: 22px;
   color: var(--muted);
@@ -199,9 +229,6 @@
 }
 .console .playback {
   margin: 0;
-}
-.danger {
-  color: #ff8990;
 }
 .modules .maximized {
   grid-area: 1/1/-1/-1;

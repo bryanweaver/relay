@@ -60,6 +60,7 @@ export type SceneProps = {
   /** Spacecraft the camera flies to: an ODC or a relay. */
   target: number
   ground: boolean
+  disconnected: [boolean, boolean]
   peer: boolean | null
   action: CameraAction
   failed: () => void
@@ -111,6 +112,7 @@ function Diagram({
   target,
   inspect,
   ground,
+  disconnected,
   peer,
   net,
   down,
@@ -153,16 +155,25 @@ function Diagram({
             cx={coords[i][0]}
             cy={coords[i][1]}
             r={i < 2 ? 9 : 6}
-            className={i === target ? 'active-marker' : 'idle-marker'}
+            className={
+              (i === target ? 'active-marker' : 'idle-marker') +
+              (i < 2 && disconnected[i] ? ' offline' : '')
+            }
           >
             <title>{name}</title>
           </circle>
         ))}
-        <circle cx="400" cy="196" r="7" className="gateway-marker" />
+        <circle
+          cx="400"
+          cy="196"
+          r="7"
+          className={'gateway-marker' + (ground ? '' : ' offline')}
+        />
       </svg>
       <button
         className="diagram-node node-a"
         aria-pressed={selected === 'A'}
+        data-disconnected={disconnected[0] || undefined}
         onClick={() => inspect(0)}
       >
         <Satellite size={15} /> ODC-A
@@ -170,6 +181,7 @@ function Diagram({
       <button
         className="diagram-node node-b"
         aria-pressed={selected === 'B'}
+        data-disconnected={disconnected[1] || undefined}
         onClick={() => inspect(1)}
       >
         <Satellite size={15} /> ODC-B
@@ -193,6 +205,7 @@ function Diagram({
       )}
       <span
         className="diagram-node gateway"
+        data-online={ground}
         title="Simulated gateway near Johnson Space Center, Houston, Texas"
       >
         <RadioTower size={15} /> Ground
@@ -300,9 +313,28 @@ export function Topology({
     [current, time, p.t],
   )
   const peer = current ? net.peer.length > 0 : p.peer
-  const down =
-    net.down[current ? Number(selected === 'B') : Number(p.lastOwner === 'B')]
-  const connected = current ? down.length > 0 : p.ground && down.length > 0
+  const down = current
+    ? net.down[Number(selected === 'B')].length
+      ? net.down[Number(selected === 'B')]
+      : net.down[Number(selected !== 'B')]
+    : net.down[Number(p.lastOwner === 'B')]
+  const connected = current
+    ? net.contacts.length > 0
+    : p.ground && down.length > 0
+  const offlineA = current
+    ? (net.contacts.length > 0 && net.down[0].length === 0) ||
+      (net.edges[0].length === 0 && !net.contacts.includes(0))
+    : p.ground &&
+      (net.down[0].length === 0 || (p.peer === false && p.owner === 'B'))
+  const offlineB = current
+    ? (net.contacts.length > 0 && net.down[1].length === 0) ||
+      (net.edges[1].length === 0 && !net.contacts.includes(1))
+    : p.ground &&
+      (net.down[1].length === 0 || (p.peer === false && p.owner === 'A'))
+  const disconnected = useMemo<[boolean, boolean]>(
+    () => [offlineA, offlineB],
+    [offlineA, offlineB],
+  )
   const search =
     current && !net.contacts.length ? Math.floor(time / 60000) * 60000 : null
   const next = useMemo(
@@ -372,6 +404,14 @@ export function Topology({
     : !current && !p.ground && p.bytes > 0
       ? 'Downlink paused · ' + megabytes
       : ''
+  const outageText =
+    !current && !p.ground && !flowText
+      ? 'Ground contact lost · Holding ' +
+        stamp(p.last) +
+        ' report (' +
+        p.age +
+        ' s stale)'
+      : ''
   const props = {
     net,
     down,
@@ -384,6 +424,7 @@ export function Topology({
     selected,
     target,
     ground: connected,
+    disconnected,
     peer,
     action,
     failed,
@@ -393,6 +434,7 @@ export function Topology({
     <section
       className="scene panel"
       data-sky={mode === '3d' && painted ? '3d' : 'flat'}
+      data-ground={connected ? 'online' : 'offline'}
       aria-labelledby="scene-title"
     >
       <div className="section-head scene-head">
@@ -448,20 +490,22 @@ export function Topology({
       >
         {mode === '3d' && (
           <div className="globe-label" ref={labels}>
-            {(['A', 'B'] as const).map((id) => (
+            {(['A', 'B'] as const).map((id, i) => (
               <button
                 key={id}
                 className="diagram-node satellite-label"
                 title={'Inspect ODC-' + id}
                 aria-label={'ODC-' + id}
                 aria-pressed={props.selected === id}
-                onClick={() => inspect(id === 'A' ? 0 : 1)}
+                data-disconnected={disconnected[i] || undefined}
+                onClick={() => inspect(i)}
               >
                 <Satellite size={15} /> ODC-{id}
               </button>
             ))}
             <span
               className="diagram-node gateway"
+              data-online={connected}
               title="Simulated gateway near Johnson Space Center, Houston, Texas"
             >
               <RadioTower size={15} /> Ground
@@ -491,6 +535,7 @@ export function Topology({
               labels={labels}
               peer={peer}
               connected={connected}
+              disconnected={disconnected}
               down={down}
             />
           </>
@@ -520,7 +565,15 @@ export function Topology({
           <div>
             <strong>{nodeName(focus)}</strong>
             {relay ? (
-              <span>Relay · {names[focus]}</span>
+              current &&
+              net.edges[focus].length === 0 &&
+              !net.contacts.includes(focus) ? (
+                <span className="danger">Offline</span>
+              ) : (
+                <span>Relay · {names[focus]}</span>
+              )
+            ) : disconnected[focus] ? (
+              <span className="danger">Offline</span>
             ) : (
               <span className={p.age ? 'amber' : 'mint'}>
                 {p.age
@@ -654,6 +707,11 @@ export function Topology({
           )}
         </div>
       )}
+      {outageText && (
+        <div className="scene-outage" role="status">
+          {outageText}
+        </div>
+      )}
       <div
         className="scene-legend"
         title={
@@ -678,7 +736,7 @@ export function Topology({
               : net.peer.length - 1 + ' hops'}
           {peer === null ? ' possible' : ''}
         </span>
-        <span>
+        <span data-offline={!connected || undefined}>
           <i className="legend-ground" />
           {connected
             ? current
