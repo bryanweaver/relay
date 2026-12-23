@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import { CheckCircle2, Pause, Play, Power, RotateCcw } from 'lucide-react'
 import {
   groundView,
@@ -28,6 +37,164 @@ import './cluster.css'
 const seconds = (ms: number) => `${Math.max(0, Math.round(ms / 1000))} s`
 const mark = (ms: number) => stamp(Math.max(0, Math.round(ms / 1000)))
 const megabytes = (bytes: number) => (bytes / 1e6).toFixed(2)
+
+const SPLIT_STORAGE_KEY = 'relay-cluster-split'
+const DEFAULT_SPLIT = 44
+const MIN_SPLIT = 20
+const MAX_SPLIT = 80
+const MIN_PANE_PX = 220
+
+const clampSplit = (value: number, min = MIN_SPLIT, max = MAX_SPLIT) =>
+  Math.min(max, Math.max(min, value))
+
+const loadSplit = () => {
+  try {
+    const raw = localStorage.getItem(SPLIT_STORAGE_KEY)
+    if (!raw) return DEFAULT_SPLIT
+    const parsed = Number(raw)
+    return Number.isFinite(parsed) && parsed > 0
+      ? clampSplit(parsed)
+      : DEFAULT_SPLIT
+  } catch {
+    return DEFAULT_SPLIT
+  }
+}
+
+const saveSplit = (value: number) => {
+  try {
+    localStorage.setItem(SPLIT_STORAGE_KEY, value.toFixed(2))
+  } catch {
+    return
+  }
+}
+
+const splitBounds = (container: HTMLDivElement | null, handleWidth: number) => {
+  const available = container
+    ? container.getBoundingClientRect().width - handleWidth
+    : 0
+  if (available <= MIN_PANE_PX * 2) {
+    return { min: MIN_SPLIT, max: MAX_SPLIT, available }
+  }
+  const min = Math.max(MIN_SPLIT, (MIN_PANE_PX / available) * 100)
+  return { min, max: 100 - min, available }
+}
+
+function ClusterColumns({
+  left,
+  right,
+}: {
+  left: ReactNode
+  right: ReactNode
+}) {
+  const [split, setSplit] = useState(loadSplit)
+  const [dragging, setDragging] = useState(false)
+  const columnsRef = useRef<HTMLDivElement>(null)
+  const stopDragRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => () => stopDragRef.current?.(), [])
+
+  const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const container = columnsRef.current
+    if (event.button !== 0 || !container) return
+    const handle = event.currentTarget
+    const pointerId = event.pointerId
+    const handleRect = handle.getBoundingClientRect()
+    const handleWidth = handleRect.width || 12
+    const grabOffset = event.clientX - (handleRect.left + handleWidth / 2)
+    stopDragRef.current?.()
+    handle.setPointerCapture?.(pointerId)
+    setDragging(true)
+    document.body.classList.add('cluster-resizing')
+
+    let latest = split
+    const onMove = (moveEvent: PointerEvent) => {
+      const rect = container.getBoundingClientRect()
+      const { min, max, available } = splitBounds(container, handleWidth)
+      if (available <= 0) return
+      const leftPx =
+        moveEvent.clientX - grabOffset - rect.left - handleWidth / 2
+      latest = clampSplit((leftPx / available) * 100, min, max)
+      setSplit(latest)
+    }
+    const stop = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', stop)
+      try {
+        if (handle.hasPointerCapture?.(pointerId)) {
+          handle.releasePointerCapture(pointerId)
+        }
+      } catch {
+        // Ignore if pointer capture was already released.
+      }
+      document.body.classList.remove('cluster-resizing')
+      setDragging(false)
+      stopDragRef.current = null
+    }
+    const onUp = () => {
+      stop()
+      saveSplit(latest)
+    }
+    stopDragRef.current = stop
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', stop)
+  }
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const handleWidth = event.currentTarget.getBoundingClientRect().width || 12
+    const { min, max } = splitBounds(columnsRef.current, handleWidth)
+    const step = event.shiftKey ? 10 : 2
+    let next: number | null = null
+    if (event.key === 'ArrowLeft') next = split - step
+    else if (event.key === 'ArrowRight') next = split + step
+    else if (event.key === 'Home') next = min
+    else if (event.key === 'End') next = max
+    else if (event.key === 'Enter') next = DEFAULT_SPLIT
+    if (next === null) return
+    event.preventDefault()
+    const clamped = clampSplit(next, min, max)
+    setSplit(clamped)
+    saveSplit(clamped)
+  }
+
+  const onDoubleClick = () => {
+    setSplit(DEFAULT_SPLIT)
+    saveSplit(DEFAULT_SPLIT)
+  }
+
+  const rounded = Math.round(split)
+  return (
+    <div
+      ref={columnsRef}
+      className="cluster-columns"
+      style={
+        {
+          '--cluster-left': `${split}fr`,
+          '--cluster-right': `${100 - split}fr`,
+        } as CSSProperties
+      }
+    >
+      {left}
+      <div
+        className={'cluster-splitter' + (dragging ? ' dragging' : '')}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize events and receipt sections"
+        aria-valuemin={MIN_SPLIT}
+        aria-valuemax={MAX_SPLIT}
+        aria-valuenow={rounded}
+        aria-valuetext={`Events ${rounded}%, Receipt ${100 - rounded}%`}
+        tabIndex={0}
+        title="Drag to resize, double-click to reset"
+        onPointerDown={onPointerDown}
+        onKeyDown={onKeyDown}
+        onDoubleClick={onDoubleClick}
+      />
+      {right}
+    </div>
+  )
+}
 
 type Shown = {
   events: StoredEvent[]
@@ -175,65 +342,69 @@ function Run({ events, links, actions, start, end, at, receipt }: Shown) {
           at={Math.min(at, end)}
         />
       </section>
-      <div className="cluster-columns">
-        <section className="panel cluster-log">
-          <h2>Events</h2>
-          <ol>
-            {log.map((row) => (
-              <li key={row.key} className={row.test ? 'test' : ''}>
-                <time>{mark(row.time - start)}</time>
-                <span>
-                  {row.text}
-                  {row.test && <small>Test action</small>}
-                  {row.time - row.observed > 2000 && (
-                    <small>
-                      Happened at {mark(row.observed - start)}, reported{' '}
-                      {seconds(row.time - row.observed)} later
-                    </small>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ol>
-          {!log.length && <p className="subtitle">Nothing received yet.</p>}
-        </section>
-        <section className="panel cluster-receipt">
-          <h2>Receipt</h2>
-          {receipt && view.verified ? (
-            <>
-              <p className="mint">
-                <CheckCircle2 size={17} /> SHA-256 matches and every tile is
-                accounted for
+      <ClusterColumns
+        left={
+          <section className="panel cluster-log">
+            <h2>Events</h2>
+            <ol>
+              {log.map((row) => (
+                <li key={row.key} className={row.test ? 'test' : ''}>
+                  <time>{mark(row.time - start)}</time>
+                  <span>
+                    {row.text}
+                    {row.test && <small>Test action</small>}
+                    {row.time - row.observed > 2000 && (
+                      <small>
+                        Happened at {mark(row.observed - start)}, reported{' '}
+                        {seconds(row.time - row.observed)} later
+                      </small>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ol>
+            {!log.length && <p className="subtitle">Nothing received yet.</p>}
+          </section>
+        }
+        right={
+          <section className="panel cluster-receipt">
+            <h2>Receipt</h2>
+            {receipt && view.verified ? (
+              <>
+                <p className="mint">
+                  <CheckCircle2 size={17} /> SHA-256 matches and every tile is
+                  accounted for
+                </p>
+                <dl>
+                  <div>
+                    <dt>Run</dt>
+                    <dd>{receipt.runId}</dd>
+                  </div>
+                  <div>
+                    <dt>Tiles</dt>
+                    <dd>
+                      {receipt.tilesByOwner.A} on ODC-A,{' '}
+                      {receipt.tilesByOwner.B} on ODC-B
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Result</dt>
+                    <dd>{megabytes(receipt.bytes)} MB</dd>
+                  </div>
+                  <div>
+                    <dt>SHA-256</dt>
+                    <dd className="hash">{receipt.sha256}</dd>
+                  </div>
+                </dl>
+              </>
+            ) : (
+              <p className="subtitle">
+                Issued once ground has every byte and every report.
               </p>
-              <dl>
-                <div>
-                  <dt>Run</dt>
-                  <dd>{receipt.runId}</dd>
-                </div>
-                <div>
-                  <dt>Tiles</dt>
-                  <dd>
-                    {receipt.tilesByOwner.A} on ODC-A, {receipt.tilesByOwner.B}{' '}
-                    on ODC-B
-                  </dd>
-                </div>
-                <div>
-                  <dt>Result</dt>
-                  <dd>{megabytes(receipt.bytes)} MB</dd>
-                </div>
-                <div>
-                  <dt>SHA-256</dt>
-                  <dd className="hash">{receipt.sha256}</dd>
-                </div>
-              </dl>
-            </>
-          ) : (
-            <p className="subtitle">
-              Issued once ground has every byte and every report.
-            </p>
-          )}
-        </section>
-      </div>
+            )}
+          </section>
+        }
+      />
     </>
   )
 }
